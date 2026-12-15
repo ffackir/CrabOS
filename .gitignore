@@ -1,0 +1,12 @@
+*.exe
+*.log
+*.dpapi
+*.ppk
+*.pem
+.env*
+*.zip
+EdgeProfile/
+window.json
+daily-goals.json
+overlay-position.txt
+node_modules/

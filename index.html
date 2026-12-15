@@ -1,0 +1,1178 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="smartpack-ui-v10" content="10">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrabOS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10171d;color:#eaf2f7;font:16px system-ui}main{max-width:980px;margin:auto;padding:28px 18px}section{background:#19242c;border:1px solid #31434e;border-radius:12px;padding:20px;margin:18px 0}h1,h2{margin:0 0 14px}button,input,select{font:inherit;padding:8px 12px;border:1px solid #49616e;border-radius:6px;color:inherit;background:#253743}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}#start{background:#10674f}.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}#clock{font-size:32px;font-variant-numeric:tabular-nums}p{color:#bbcad3}label{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}details{padding:10px 0;border-top:1px solid #31434e}summary{cursor:pointer}li{margin:8px 0}a{color:#90dfcf}
+.tabs{display:flex;gap:8px;margin:12px 0}.tabs button[aria-selected="true"]{background:#10674f}
+[hidden]{display:none!important}.mining{padding:14px}.mining h2{font-size:18px;margin:0 0 8px}
+.mining .row{gap:8px}.mining input,.mining select,.mining button{padding:4px 8px;font-size:14px}
+.mining p{margin:8px 0;font-size:13px}.ore-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,auto) minmax(80px,auto);gap:10px;align-items:center;font-variant-numeric:tabular-nums}.ore-grid>*:nth-child(n+2){text-align:right}
+.ore-head{padding:5px 8px;color:#bbcad3;font-size:13px}.ore-list details{padding:0}.ore-list summary{display:block;list-style:none;padding:6px 8px}.ore-list summary::-webkit-details-marker{display:none}.ore-name::before{content:'▸ ';color:#90dfcf}.ore-list details[open] .ore-name::before{content:'▾ '}.ore-list summary:hover{background:#253743}.ore-list ul{margin:0;padding:1px 8px 5px 27px;font-size:14px}
+#pilots{padding:0;list-style:none}#pilots li{display:grid;grid-template-columns:minmax(155px,1fr) auto auto;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid #31434e}#pilots small{display:block;color:#bbcad3}@media(max-width:550px){#pilots li{display:flex;flex-wrap:wrap;gap:8px}#pilots li>span{width:100%}}
+.table-wrap{overflow-x:auto}.payout-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.payout-table th,.payout-table td{text-align:left;padding:7px 10px;border-bottom:1px solid #31434e;white-space:nowrap}.payout-table th:last-child,.payout-table td:last-child{text-align:right}.payout-table tfoot{font-weight:600}
+.tabs{flex-wrap:wrap}
+#plexPanel dl{display:grid;grid-template-columns:1fr auto;gap:12px;font-variant-numeric:tabular-nums}
+#plexPanel dd{margin:0;text-align:right}
+#plexProgress{height:8px;background:#344751;border-radius:4px;overflow:hidden}
+#plexBar{height:100%;transition:width .25s}
+#plexGoal{font-size:21px;font-weight:600}
+#pilots .omega-date{grid-column:1/-1;color:#bbcad3;font-size:14px}
+.omega-date input{padding:4px 8px;color:#eaf2f7;color-scheme:dark;max-width:100%}
+:root{color-scheme:dark;accent-color:#53e0ca;--mint:#63edcd;--line:#253343}
+body{background:radial-gradient(ellipse at top left,#10242e,transparent 520px),#090f17;font:13px/1.4 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;padding:10px 14px}
+header{display:flex;align-items:center;justify-content:space-between;color:#91acbf;font-size:12px}
+h1{display:flex;align-items:center;gap:8px;font-size:21px;letter-spacing:-.7px;color:#f5fbff;margin:0}
+#eveClock{font:600 14px Consolas;color:var(--mint)}
+section,.mining{margin:8px 0;border:1px solid var(--line);border-radius:8px;padding:11px 13px;background:#111b26}
+h2,.mining h2,h3{font-size:15px;margin:0 0 7px;font-weight:600}
+h3{margin-top:12px;color:#b9daef}
+p,.mining p{margin:5px 0;color:#a6bbce;overflow-wrap:anywhere}
+p:empty{display:none}
+.row,.mining .row,label{gap:7px}
+button,select,input,.mining input,.mining select,.mining button{padding:5px 9px;border-radius:5px;border-color:#314659;background:#1a2939;font-size:13px;max-width:100%}
+button:hover:enabled,select:hover{border-color:#59cbbd;background:#20384a}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mint)}
+input[type=checkbox],input[type=radio]{margin:2px}
+.tabs{margin:7px 0;gap:3px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:4px 4px 0 0;padding:7px 11px;background:transparent;color:#aec2d4}
+.tabs button[aria-selected=true]{color:var(--mint);background:#143235;border-color:var(--mint)}
+#clock{font:600 23px Consolas;color:var(--mint);margin:0 5px}
+#start:enabled{color:#072720;background:var(--mint);font-weight:600}
+#stop:enabled{color:#ff9797;border-color:#874659}
+#total,#plexGoal{color:var(--mint);font-size:16px;font-weight:600}
+#esiCountdown{color:#7ed1fc}
+.row h2{margin:0}
+details{padding:5px 0;border-color:var(--line)}
+.payout-table :is(th,td){padding:5px 8px;border-color:var(--line)}
+.payout-table th{background:#192838;color:#aac6d9;font-size:12px;font-weight:600}
+.payout-table tbody tr:hover{background:#1b3040}
+.payout-table tfoot{color:var(--mint)}
+#historyDays td:not(:first-child){text-align:right}
+.language{display:flex;justify-content:flex-end;margin-bottom:6px}
+#pilots li{margin:0;gap:5px 9px;padding:7px 0}
+#pilots .omega-date{font-size:12px}
+#plexPanel dl{gap:6px}
+#plexPanel .row{margin-top:6px!important}
+#combatPanel>section:nth-child(2)>p:last-child{font-size:12px;color:#91a7bb}
+@media(min-width:840px){
+#combatPanel{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:8px;align-items:start}
+#combatPanel section{margin:0;min-width:0}
+#combatPanel section:is(:first-child,:last-child){grid-column:1/-1}
+#combatPanel section:first-child{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#combatPanel section:first-child h2{margin:0}
+#combatPanel section:first-child p{margin:0 0 0 auto}
+}
+@media(max-width:600px){main{padding:7px}.tabs button{padding:6px;font-size:12px}section{padding:9px}}
+#salesTotals{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:7px;margin:12px 0}
+#salesTotals div{background:#192838;padding:9px;border-radius:6px;color:#a6bbce}
+#salesTotals strong{display:block;color:#eaf2f7;font-size:15px}
+#salesTotals div:last-child strong{color:var(--mint)}
+#salesResults .table-wrap{max-height:58vh}
+#salesResults thead{position:sticky;top:0}
+#connect{margin-bottom:14px}#connect h2{border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+#connect label{display:flex;max-width:440px;margin-top:7px}#client{flex:1;min-width:0;font:13px Consolas,monospace}
+#clientHelp{border:0;color:#bdcddd}#clientHelp summary{color:var(--mint)}#clientHelp code{user-select:all;color:var(--mint);overflow-wrap:anywhere}#clientHelp ol{padding-left:22px}
+#clientSetup>summary{font-size:15px;font-weight:600;color:var(--mint)}#saveClient{margin-top:7px}
+</style>
+<main>
+<header><h1><svg width="30" height="26" viewBox="0 0 32 26" fill="#63edcd" aria-hidden="true"><path d="M1 1l4 4 4-4v7l-4 3-4-3zm30 0-4 4-4-4v7l4 3 4-3zM7 13l5-4h8l5 4-3 7H10z"/><path d="M9 15H4l-3 4m9-1H6l-3 6m20-9h5l3 4m-9-1h4l3 6M13 11V6m6 5V6" fill="none" stroke="#63edcd" stroke-width="2"/><path d="M12 14h2m4 0h2" stroke="#092022" stroke-width="2"/></svg>CrabOS</h1><div><time id="eveClock"></time> EVE · UTC</div></header>
+<nav class="tabs" role="tablist" aria-label="Разделы CrabOS">
+<button id="combatTab" role="tab" aria-selected="true" aria-controls="combatPanel">Крабство</button>
+<button id="salesTab" role="tab" aria-selected="false" aria-controls="salesPanel" tabindex="-1">Продажи</button>
+<button id="historyTab" role="tab" aria-selected="false" aria-controls="historyPanel" tabindex="-1">История начислений</button>
+<button id="plexTab" role="tab" aria-selected="false" aria-controls="plexPanel" tabindex="-1">Осталось на PLEX</button>
+<button id="settingsTab" role="tab" aria-selected="false" aria-controls="settingsPanel" tabindex="-1">Настройки</button>
+</nav>
+<div id="plexPanel" role="tabpanel" aria-labelledby="plexTab" hidden>
+<section>
+<h2>Продление Omega</h2>
+<label><input id="quarterOmega" type="checkbox">3 месяца Omega на каждый выбранный аккаунт</label>
+<p>Выбери одного пилота на каждый оплачиваемый аккаунт.</p>
+<div class="row" id="plexPilots"></div>
+<div class="row" style="margin-top:16px" role="radiogroup" aria-label="Цель на PLEX">
+<label><input type="radio" name="omegaMode" value="nearest">Ближайший</label>
+<label><input type="radio" name="omegaMode" value="all">Общий</label>
+</div>
+<div class="row" style="margin-top:16px">
+<label><span id="plexUnitLabel">PLEX по умолчанию</span> <input type="number" id="plexUnits" min="1" max="100000" required style="width:110px"></label>
+<button id="plexRefresh">Обновить</button></div>
+<p id="omegaLeft"></p>
+<dl><dt>Кошельки всех пилотов</dt><dd id="plexCash"></dd>
+<dt>Jita 4-4 · цена от</dt><dd id="plexPrice"></dd>
+<dt id="plexQty">Стоимость</dt><dd id="plexCost"></dd>
+<dt>Осталось накопить</dt><dd id="plexDeficit"></dd></dl>
+<p id="plexInfo" role="status"></p>
+</section>
+<section><h2>Дневная цель для всех выбранных аккаунтов</h2>
+<div id="plexGoal"></div><div id="plexProgress"><div id="plexBar"></div></div>
+<p id="plexLeft"></p><p id="plexDeadline"></p>
+<p>Баунти и ESS считаются от DT до DT. Начало дня — 11:00 EVE (14:00 МСК). После оплаты обнови дату Omega у пилота.</p></section>
+</div>
+<div id="combatPanel" role="tabpanel" aria-labelledby="combatTab">
+<section>
+<h2>Сессия</h2>
+<div class="row"><label>Аномалия <select id="site"><option>Guristas Haven</option><option>Guristas Forsaken Hub</option><option value="Другая">Другая</option></select></label><output id="clock">00:00:00</output><button id="start">Начать</button><button id="stop">Остановить</button></div>
+<p id="period"></p>
+</section>
+<section>
+<h2>Доход от крабства</h2>
+<div class="row"><label>Порядок <select id="sort"><option value="desc">От большего к меньшему</option><option value="asc">От меньшего к большему</option><option value="name">По названию</option></select></label><button id="refresh">Обновить из ESI</button></div>
+<p id="total"></p><div id="sources"></div><p><span id="status" role="status"></span><span id="esiCountdown" style="font-variant-numeric:tabular-nums"></span></p>
+<p>За сессию учитываются только награды за NPC и выплаты ESS.</p>
+</section>
+<section>
+<h2>Доход за тик</h2>
+<div id="tickPilots" class="row" role="group" aria-label="Пилоты для расчёта дохода за тик"></div>
+<p id="tickStatus" role="status"></p>
+<div class="table-wrap"><table class="payout-table" id="tickTable" hidden><thead><tr><th scope="col">Время EVE (UTC)</th><th scope="col">Общий доход за тик</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+</section>
+<section>
+<div class="row"><h2>Журнал выплат</h2><label>Разбивка <select id="payoutMode"><option value="tick">По тикам</option><option value="hour">По часам UTC</option></select></label></div>
+<p id="payoutStatus" role="status"></p>
+<div class="table-wrap"><table class="payout-table" id="payoutTable" hidden><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+</section>
+</div>
+<section id="salesPanel" role="tabpanel" aria-labelledby="salesTab" hidden>
+<div class="row"><h2>Продажи и переводы</h2>
+<select id="salesRange"><option value="1">Сегодня с ДТ</option><option value="7">7 дней</option><option value="30">30 дней</option><option value="session">Сессия</option></select>
+<select id="salesPilot"><option value="">Все пилоты</option></select>
+<button id="salesRefresh">Обновить из ESI</button></div>
+<p>Поступления до вычета расходов. Переводы между подключёнными пилотами исключены.</p>
+<p id="salesStatus" role="status"></p>
+<div id="salesResults" hidden>
+<div id="salesTotals"></div>
+<div class="table-wrap"><table class="payout-table">
+<thead><tr><th>Дата и время UTC</th><th>Пилот</th><th>Источник</th><th>Сумма</th></tr></thead>
+<tbody id="salesRows"></tbody></table></div>
+</div></section>
+<section id="historyPanel" role="tabpanel" aria-labelledby="historyTab" hidden>
+<h2>История начислений</h2>
+<form id="historyForm" class="row">
+<label>С даты ДТ <input id="historyFrom" type="date" required></label>
+<label>По дату ДТ включительно <input id="historyTo" type="date" required></label>
+<button>Загрузить из ESI</button>
+</form>
+<p id="historyStatus" role="status"></p>
+<div id="historyResults" hidden>
+<h3>План флота · баунти и ESS</h3>
+<p>От 11:00 EVE до 11:00 следующего дня (14:00 МСК). Указана дата начала дня. За прошлые дни показан последний сохранённый план. Прочерк означает, что данных нет.</p>
+<div class="table-wrap"><table class="payout-table">
+<thead><tr><th>День EVE</th><th>План</th><th>Заработано</th><th>Сверх плана / недобор</th></tr></thead>
+<tbody id="historyDays"></tbody></table></div>
+<h3>Все начисления</h3>
+<div class="row"><label>Пилот <select id="historyPilot"></select></label><label>Источник <select id="historySource"></select></label></div>
+<p id="historyTotal"></p>
+<div class="table-wrap">
+<table class="payout-table">
+<thead><tr><th scope="col">Дата и время UTC</th><th scope="col">Пилот</th><th scope="col">Источник</th><th scope="col">Сумма</th></tr></thead>
+<tbody id="historyRows"></tbody>
+</table>
+</div>
+<p class="row"><button id="historyPrev">Назад</button><span id="historyPage"></span><button id="historyNext">Далее</button></p>
+</div>
+</section>
+<section id="settingsPanel" role="tabpanel" aria-labelledby="settingsTab" hidden>
+<div class="language"><label>Language / Язык / 语言 <select id="language"><option value="ru">Русский</option><option value="en">English</option><option value="zh">简体中文</option></select></label></div>
+<form id="connect">
+<details id="clientSetup"><summary>1. Настройка CrabOS</summary><p>Client ID сообщает EVE, какое приложение запрашивает доступ к кошельку. Один ID подходит для всех пилотов.</p>
+<details id="clientHelp"><summary>Как получить Client ID</summary>
+<ol><li>Войди на портал EVE и открой раздел приложений. Выбери своё приложение или создай новое для CrabOS. <a href="https://developers.eveonline.com/" target="_blank" rel="noopener noreferrer">Портал разработчика EVE</a></li>
+<li>Для нового приложения выбери вход через EVE SSO с PKCE и укажи параметры ниже.<div>Callback URL <code>http://127.0.0.1:8427/oauth/callback</code></div><div>Scope <code>esi-wallet.read_character_wallet.v1</code></div></li>
+<li>Сохрани приложение и скопируй Client ID из его карточки в поле ниже. Client Secret и пароль в CrabOS вводить не нужно.</li></ol></details>
+<label>Client ID <input id="client" required pattern="[a-zA-Z0-9_\-]{10,100}" autocomplete="off" spellcheck="false"></label>
+<button id="saveClient" type="button">Сохранить Client ID</button></details>
+<h2>2. Подключение пилотов</h2><p>Войди через EVE SSO и разреши чтение кошелька. Повтори вход для каждого пилота.</p>
+<button>Подключить пилота через EVE SSO</button></form>
+<h2>Пилоты</h2>
+<p id="unitHint"></p>
+<datalist id="plexOptions"><option value="250"><option value="500"><option value="1000"><option value="1200"><option value="1500"><option value="3000"></datalist>
+
+<p id="loginStatus" role="status"></p><ul id="pilots"></ul><p id="overlayStatus" role="status"></p>
+<h2>Виртуальные пилоты</h2>
+<p>Для расчёта PLEX без подключения кошелька. Один пилот на аккаунт.</p>
+<form id="virtualForm" class="row">
+<label>Имя <input id="virtualName" maxlength="64" required></label>
+<label>Omega до <input id="virtualDate" type="date" required></label>
+<label>PLEX <input id="virtualUnits" type="number" min="1" max="100000" list="plexOptions" style="width:110px"></label>
+<button>Добавить пилота</button>
+</form>
+<ul id="virtualList" style="padding:0"></ul>
+
+</section>
+</main>
+<script type="module">
+const translations = {
+  "Сохранить Client ID":["Save Client ID","保存 Client ID"],
+  "1. Настройка CrabOS": ["1. Set up CrabOS","1. 设置 CrabOS"],
+  "Client ID сообщает EVE, какое приложение запрашивает доступ к кошельку. Один ID подходит для всех пилотов.": ["The Client ID identifies the app requesting wallet access. Use one ID for all pilots.","Client ID 用于标识请求钱包权限的应用。所有飞行员共用一个 ID。"],
+  "Как получить Client ID": ["How to get a Client ID","如何获取 Client ID"],
+  "Войди на портал EVE и открой раздел приложений. Выбери своё приложение или создай новое для CrabOS.": ["Sign in to the EVE portal and open Applications. Select your app or create one for CrabOS.","登录 EVE 开发者门户，打开应用列表。选择现有应用或为 CrabOS 创建一个新应用。"],
+  "Для нового приложения выбери вход через EVE SSO с PKCE и укажи параметры ниже.": ["For a new app, use EVE SSO with PKCE and enter these settings.","新应用请选择支持 PKCE 的 EVE SSO，并填写以下设置。"],
+  "Сохрани приложение и скопируй Client ID из его карточки в поле ниже. Client Secret и пароль в CrabOS вводить не нужно.": ["Save the app and copy its Client ID into the field below. Never enter a Client Secret or password in CrabOS.","保存应用，将其 Client ID 复制到下方。请勿在 CrabOS 输入 Client Secret 或密码。"],
+  "2. Подключение пилотов": ["2. Connect pilots","2. 连接飞行员"],
+  "Войди через EVE SSO и разреши чтение кошелька. Повтори вход для каждого пилота.": ["Sign in via EVE SSO and allow wallet access. Repeat for each pilot.","通过 EVE SSO 登录并授权读取钱包。请逐个连接飞行员。"],
+  "Отключить пилота": ["Disconnect pilot","断开飞行员"],
+  "CrabOS удалит сохранённый вход этого пилота и перестанет учитывать его кошелёк. Для подключения потребуется повторный вход через EVE SSO.": ["CrabOS will remove this saved login and stop tracking this wallet. Reconnecting requires EVE SSO sign-in.","CrabOS 将删除此飞行员的登录信息并停止跟踪其钱包。重新连接需要再次通过 EVE SSO 登录。"],
+  "Крабство":["Ratting","刷怪"],
+  "Продажи":["Sales","销售"],
+  "Доход от крабства":["Ratting income","刷怪收入"],
+  "За сессию учитываются только награды за NPC и выплаты ESS.":["Only NPC bounties and ESS payouts during the session count.","仅统计本次活动的 NPC 赏金及 ESS 收入。"],
+  "Продажи и переводы":["Sales and transfers","销售与转账"],
+  "Сегодня с ДТ":["Since downtime","今日维护后"],
+  "7 дней":["7 days","7 天"],
+  "30 дней":["30 days","30 天"],
+  "Поступления до вычета расходов. Переводы между подключёнными пилотами исключены.":["Gross receipts. Transfers between connected pilots are excluded.","收入未扣除费用。已排除已连接飞行员之间的转账。"],
+  ". Вставь Client ID выше и повтори вход для каждого пилота.":[". Enter the Client ID above and sign in for each pilot.","。在上方输入 Client ID 并逐一登录飞行员。"],
+  "Windows не удалось обработать сохранённые токены пилотов": ["Windows could not process saved tokens","Windows 无法处理已保存的令牌"],
+  "Windows не удалось прочитать сохранённый вход пилотов.": ["Windows could not read saved logins.","Windows 无法读取保存的登录信息。"],
+  "кошелёк ESI": ["ESI wallet","ESI 钱包"],
+  "добыча ESI": ["ESI mining","ESI 采矿"],
+  "EVE SSO · срок сохранённого входа истёк. Подключи пилота заново.": ["EVE SSO expired. Reconnect this pilot.","EVE SSO 已过期，请重新连接飞行员。"],
+  "Подпись EVE SSO не прошла проверку": ["Invalid EVE SSO signature","EVE SSO 签名无效"],
+  "Токен EVE SSO не прошёл проверку": ["Invalid EVE SSO token","EVE SSO 令牌无效"],
+  "Изменился пилот токена": ["Pilot mismatch","飞行员不匹配"],
+  "ESI ограничил частоту запросов": ["ESI rate limit","ESI 请求频率受限"],
+  "Пилот отключён": ["Pilot disconnected","飞行员已断开"],
+  "Кошелёк ESI": ["ESI wallet","ESI 钱包"],
+  "Некорректный ответ ESI": ["Invalid ESI response","ESI 响应无效"],
+  "Неожиданный ответ ESI": ["Unexpected ESI response","ESI 响应异常"],
+  "Нужно подключить пилота с доступом к журналу добычи": ["Connect a pilot with mining access","请连接有采矿记录权限的飞行员"],
+  "Некорректный баланс ESI": ["Invalid ESI balance","ESI 余额无效"],
+  "Нет ордеров в Жите": ["No Jita orders","吉他无订单"],
+  "Не удалось прочитать планы. Запись отключена.": ["Cannot read goals. Saving disabled.","无法读取目标，已停用保存。"],
+  "Ошибка сохранения дневных планов.": ["Failed to save daily goals.","每日目标保存失败。"],
+  "Укажи Client ID приложения EVE": ["Enter the EVE Client ID","请输入 EVE Client ID"],
+  "Срок запроса входа истёк": ["Login request expired","登录请求已过期"],
+  "EVE SSO отклонил доступ к добыче. Проверь разрешение esi-industry.read_character_mining.v1 в настройках приложения с этим Client ID.": ["EVE SSO denied mining access. Check esi-industry.read_character_mining.v1 for this Client ID.","EVE SSO 拒绝采矿权限。请检查此 Client ID 的 esi-industry.read_character_mining.v1。"],
+  "Вход отменён или EVE SSO отклонил запрос": ["Login cancelled or denied by EVE SSO","登录已取消或被 EVE SSO 拒绝"],
+  "Выбери корректный период добычи": ["Choose a valid mining period","请选择有效采矿时间"],
+  "Выбери начало за последние 31 день": ["Start within the last 31 days","请选择最近 31 天内的开始日期"],
+  "Не найдено": ["Not found","未找到"],
+  "Баунти": ["Bounties","赏金"],
+  "Добыча": ["Mining","采矿"],
+  "История начислений": ["Income history","收入历史"],
+  "Осталось на PLEX": ["PLEX goal","PLEX 目标"],
+  "Настройки": ["Settings","设置"],
+  "Продление Omega": ["Renew Omega","续订欧米伽"],
+  "3 месяца Omega на каждый выбранный аккаунт": ["3 months of Omega per selected account","每个选定账号续订三个月欧米伽"],
+  "Выбери одного пилота на каждый оплачиваемый аккаунт.": ["Select one pilot per paid account.","每个付费账号选择一名飞行员。"],
+  "Ближайший": ["Nearest","最近到期"],
+  "Общий": ["All","全部"],
+  "PLEX по умолчанию": ["Default PLEX","默认 PLEX 数量"],
+  "Обновить": ["Refresh","刷新"],
+  "Кошельки всех пилотов": ["All pilot wallets","所有飞行员钱包"],
+  "Jita 4-4 · цена от": ["Jita 4-4 · from","吉他 4-4 · 起价"],
+  "Стоимость": ["Cost","费用"],
+  "Осталось накопить": ["Still needed","还需积攒"],
+  "Дневная цель для всех выбранных аккаунтов": ["Daily goal for selected accounts","所选账号的每日目标"],
+  "Баунти и ESS считаются от DT до DT. Начало дня — 11:00 EVE (14:00 МСК). После оплаты обнови дату Omega у пилота.": ["Bounties and ESS reset at downtime (11:00 EVE, 14:00 Moscow). Update each Omega expiry date after renewal.","赏金和 ESS 按每日维护时间（EVE 时间 11:00，北京时间 19:00）结算。续订后请更新欧米伽到期日。"],
+  "Сессия": ["Session","本次活动"],
+  "Аномалия": ["Anomaly","异常空间"],
+  "Другая": ["Other","其他"],
+  "Начать": ["Start","开始"],
+  "Остановить": ["Stop","停止"],
+  "Доход по источникам": ["Income by source","收入来源"],
+  "Порядок": ["Order","顺序"],
+  "От большего к меньшему": ["Highest first","从高到低"],
+  "От меньшего к большему": ["Lowest first","从低到高"],
+  "По названию": ["By name","按名称"],
+  "Обновить из ESI": ["Refresh from ESI","从 ESI 刷新"],
+  "Учитываются положительные операции кошелька за время сессии. Выплаты ESS могут относиться к более раннему фарму. Переводы и продажи входят в поступления. Расходы и чистая прибыль здесь не считаются.": ["Positive wallet entries during this session include transfers and sales. ESS may include earlier activity. Expenses and net profit are excluded.","统计本次活动的钱包入账，包括转账和销售。ESS 可能包含之前的收益。不计算支出和净利润。"],
+  "Доход за тик": ["Income per tick","每轮收入"],
+  "Время EVE (UTC)": ["EVE time (UTC)","EVE 时间 (UTC)"],
+  "Общий доход за тик": ["Fleet income per tick","舰队每轮总收入"],
+  "Журнал выплат": ["Payout log","发放记录"],
+  "Разбивка": ["Group by","分组"],
+  "По тикам": ["Ticks","按轮次"],
+  "По часам UTC": ["Hours (UTC)","按小时 (UTC)"],
+  "Руда по типам": ["Ore by type","矿石分类"],
+  "С (UTC)": ["From (UTC)","开始 (UTC)"],
+  "По (UTC)": ["To (UTC)","结束 (UTC)"],
+  "Сортировка": ["Sort","排序"],
+  "По объёму": ["Volume","按体积"],
+  "По количеству": ["Quantity","按数量"],
+  "Загрузить из ESI": ["Load from ESI","从 ESI 加载"],
+  "Руда": ["Ore","矿石"],
+  "Ед.": ["Units","数量"],
+  "м³": ["m³","立方米"],
+  "ESI записывает добычу по дням UTC. Часы добычи и принадлежность к отдельной сессии из журнала определить нельзя.": ["ESI records mining by UTC day. Hours and individual sessions are unavailable.","ESI 按 UTC 日期记录采矿，无法区分小时或单次活动。"],
+  "С даты ДТ": ["From downtime","起始维护日"],
+  "По дату ДТ включительно": ["Through (inclusive)","截止维护日（含）"],
+  "План флота · баунти и ESS": ["Fleet goal · bounties and ESS","舰队目标 · 赏金和 ESS"],
+  "От 11:00 EVE до 11:00 следующего дня (14:00 МСК). Указана дата начала дня. За прошлые дни показан последний сохранённый план. Прочерк означает, что данных нет.": ["Each day starts at 11:00 EVE and ends at the next downtime. Dates mark the start. Past days show the last saved goal. A dash means no data.","每天从 EVE 时间 11:00 至次日维护。日期为开始日，历史目标取当天最后保存的值。横线表示无数据。"],
+  "День EVE": ["EVE day","EVE 日期"],
+  "План": ["Goal","目标"],
+  "Заработано": ["Earned","已赚取"],
+  "Сверх плана / недобор": ["Surplus / shortfall","超额 / 缺口"],
+  "Все начисления": ["All income","全部收入"],
+  "Пилот": ["Pilot","飞行员"],
+  "Источник": ["Source","来源"],
+  "Дата и время UTC": ["Date and time (UTC)","日期和时间 (UTC)"],
+  "Сумма": ["Amount","金额"],
+  "Назад": ["Previous","上一页"],
+  "Далее": ["Next","下一页"],
+  "Пилоты": ["Pilots","飞行员"],
+  "Доступ к добыче": ["Mining access","采矿权限"],
+  "Подключить пилота через EVE SSO": ["Connect pilot via EVE SSO","通过 EVE SSO 连接飞行员"],
+  "Виртуальные пилоты": ["Virtual pilots","虚拟飞行员"],
+  "Для расчёта PLEX без подключения кошелька. Один пилот на аккаунт.": ["Plan PLEX without connecting a wallet. One pilot per account.","无需连接钱包即可计算 PLEX。每个账号一名飞行员。"],
+  "Имя": ["Name","名称"],
+  "Omega до": ["Omega expires","欧米伽到期日"],
+  "Добавить пилота": ["Add pilot","添加飞行员"],
+  "Настройка приложения EVE": ["EVE app setup","EVE 应用设置"],
+  "На портале разработчика EVE зарегистрируй приложение с поддержкой PKCE. Укажи адрес возврата": ["Register a PKCE app on the EVE developer portal. Set the callback URL to","在 EVE 开发者门户注册支持 PKCE 的应用。回调地址设为"],
+  "и доступ": ["and enable","并启用"],
+  ". Для добычи открой настройки именно этого Client ID на портале EVE. Выбери Authentication & API Access, добавь в Permissions": [". For mining, open this Client ID on the EVE portal. Under Authentication & API Access, add this permission","。如需采矿数据，请在 EVE 门户打开该 Client ID，在 Authentication & API Access 的 Permissions 中添加"],
+  "и сохрани настройки. При входе отметь «Доступ к добыче». Вставь Client ID выше и повтори вход для каждого пилота. Вход сохраняется в зашифрованном виде для текущего пользователя Windows. Кнопка «Отключить» удаляет сохранённый вход пилота.": ["and save. Check Mining access and enter the Client ID above. Sign in for each pilot. Logins are encrypted for this Windows user. Disconnect removes the saved login.","并保存。勾选采矿权限，填写 Client ID，逐一登录飞行员。登录信息为当前 Windows 用户加密保存。断开连接会删除已保存的登录信息。"],
+  "Портал разработчика EVE": ["EVE developer portal","EVE 开发者门户"],
+  "Награды за NPC": ["NPC bounties","NPC 赏金"],
+  "Выплаты ESS": ["ESS payouts","ESS 收入"],
+  "Рынок": ["Market","市场"],
+  "Переводы от игроков": ["Player transfers","玩家转账"],
+  "Переводы из корпорации": ["Corporation transfers","军团转账"],
+  "Оплата по контрактам": ["Contract payments","合同收入"],
+  "Возвраты комиссий по контрактам": ["Contract fee refunds","合同费用退款"],
+  "Возвраты залогов": ["Collateral refunds","保证金退款"],
+  "Награды за миссии": ["Mission rewards","任务奖励"],
+  "Бонусы за миссии": ["Mission bonuses","任务奖金"],
+  "Страховые выплаты": ["Insurance","保险赔付"],
+  "PLEX за 3 месяца": ["PLEX per 3 months","三个月 PLEX 数量"],
+  "На каждый аккаунт заложено": ["Per account","每个账号"],
+  "PLEX за 3 месяца. Изменить пакет можно во вкладке «Осталось на PLEX».": ["PLEX for 3 months. Change the package under PLEX goal.","PLEX 用于三个月。可在 PLEX 目标中调整套餐。"],
+  "Оставь количество PLEX пустым для значения по умолчанию.": ["Leave PLEX blank to use the default.","留空以使用默认 PLEX 数量。"],
+  "Укажи срок Omega в настройках": ["Set Omega expiry in Settings","请在设置中填写到期日"],
+  "· определяет дневную цель": ["· sets daily goal","· 决定每日目标"],
+  "Выбери аккаунты для продления.": ["Select accounts to renew.","请选择续订账号。"],
+  "Укажи даты Omega всех выбранных пилотов.": ["Set expiry dates for all selected pilots.","请填写所有选定飞行员的到期日。"],
+  "Ожидаю ордера ESI": ["Waiting for ESI orders","等待 ESI 订单"],
+  "Получены не все балансы": ["Some balances are missing","部分余额未获取"],
+  "Недостаточно ордеров в Жите": ["Not enough Jita orders","吉他订单不足"],
+  "Ордера на": ["Orders as of","订单时间"],
+  "Цель": ["Goal","目标"],
+  "/ заработано": ["/ earned","/ 已赚取"],
+  "Сверх цели сегодня · +": ["Ahead today · +","今日超额 · +"],
+  "Осталось сегодня ·": ["Left today ·","今日还需 ·"],
+  "К DT": ["By DT","截至维护日"],
+  "нужно суммарно": ["total required","共需"],
+  "Средств хватает на все выбранные продления.": ["All selected renewals are funded.","资金足够所有选定账号续订。"],
+  "Срок уже наступил. Не хватает": ["Deadline reached. Shortfall","已到期。缺口"],
+  "Недостаточно ордеров для расчёта всех продлений.": ["Not enough orders for all renewals.","订单不足，无法计算全部续订费用。"],
+  "Пилот подключён.": ["Pilot connected.","飞行员已连接。"],
+  "· идёт": ["· active","· 进行中"],
+  "Выполнен": ["Met","已完成"],
+  "Всего": ["Total","总计"],
+  "начислений": ["entries","条记录"],
+  "Начислений по выбранным фильтрам нет.": ["No income matches these filters.","没有符合条件的收入。"],
+  "Укажи корректный период.": ["Choose a valid period.","请选择有效日期范围。"],
+  "Загружаю начисления из ESI…": ["Loading income from ESI…","正在从 ESI 加载收入…"],
+  "Все пилоты": ["All pilots","所有飞行员"],
+  "Все источники": ["All sources","所有来源"],
+  "ESI: неполная выборка": ["ESI: incomplete data","ESI 数据不完整"],
+  "Данные ESI могут запаздывать": ["ESI data may be delayed","ESI 数据可能延迟"],
+  "· ДТ": ["· DT","· 维护"],
+  "· * неполные данные": ["· * partial data","· * 数据不完整"],
+  "Подключи пилота во вкладке «Настройки».": ["Connect a pilot in Settings.","请在设置中连接飞行员。"],
+  "Окончание Omega —": ["Omega expiry —","欧米伽到期日 —"],
+  "Количество PLEX —": ["PLEX quantity —","PLEX 数量 —"],
+  "Этот пилот уже добавлен": ["Pilot already added","飞行员已添加"],
+  "Укажи имя пилота": ["Enter a pilot name","请输入飞行员名称"],
+  "Удалить": ["Remove","移除"],
+  "Подключён через ESI · виртуальная запись пропущена": ["ESI connected · virtual entry skipped","已连接 ESI · 跳过虚拟记录"],
+  "(вирт.)": ["(virtual)","（虚拟）"],
+  "Отключить": ["Disconnect","断开连接"],
+  "Добыча подключена": ["Mining connected","采矿已连接"],
+  "Показать оверлей:": ["Show overlay:","显示浮窗："],
+  "Показать оверлей": ["Show overlay","显示浮窗"],
+  "Сверить тик": ["Sync tick","同步轮次"],
+  "Дата и время последней «Награды за голову» в кошельке EVE (UTC). Формат: ГГГГ.ММ.ДД ЧЧ:ММ или ГГГГ.ММ.ДД ЧЧ:ММ:СС.": ["Last bounty payment in the EVE wallet (UTC). Enter YYYY.MM.DD HH:MM or YYYY.MM.DD HH:MM:SS.","输入钱包最近一笔赏金时间 (UTC)。格式 YYYY.MM.DD HH:MM 或 YYYY.MM.DD HH:MM:SS。"],
+  "Проверь дату и время выплаты по часам EVE (UTC).": ["Check the payout time in EVE (UTC).","请核对 EVE 发放时间 (UTC)。"],
+  "· время выплаты сохранено. Более свежая выплата из ESI обновит отсчёт.": ["· payout saved. Newer ESI payouts reset the countdown.","· 已保存。新的 ESI 赏金将更新倒计时。"],
+  "Не удалось обновить оверлей ·": ["Overlay update failed ·","浮窗更新失败 ·"],
+  "Начни сессию перед первым разгоном.": ["Start a session before the first run.","请先开始本次活动。"],
+  "Подключи пилотов в настройках.": ["Connect pilots in Settings.","请在设置中连接飞行员。"],
+  "Выбери пилотов для расчёта.": ["Select pilots to include.","请选择参与计算的飞行员。"],
+  "За сессию пока нет выплат баунти от выбранных пилотов.": ["No bounties yet for selected pilots this session.","本次活动所选飞行员暂无赏金。"],
+  "Начни сессию, чтобы увидеть выплаты.": ["Start a session to see payouts.","开始活动后查看收入。"],
+  "Итого за сессию": ["Session total","本次合计"],
+  "Показаны часы с начислениями за выбранную сессию.": ["Only hours with income are shown.","仅显示有收入的小时。"],
+  "Выплаты выбранных пилотов суммируются по минуте EVE. ESS не входит в эту разбивку.": ["Selected payouts are grouped by EVE minute. ESS is excluded.","按 EVE 分钟汇总所选飞行员的赏金，不含 ESS。"],
+  "За сессию пока нет начислений баунти или ESS для выбранной разбивки.": ["No bounties or ESS for this grouping yet.","当前分组暂无赏金或 ESS。"],
+  "Час UTC": ["Hour UTC","小时 UTC"],
+  "Итого": ["Total","合计"],
+  "· ESI вернул неполную выборку": ["· incomplete ESI data","· ESI 数据不完整"],
+  "Баунти + ESS ·": ["Bounties + ESS ·","赏金 + ESS ·"],
+  "/ч": ["/h","/小时"],
+  "Запрос ESI ·": ["ESI request ·","ESI 请求 ·"],
+  "Подключи хотя бы одного пилота.": ["Connect at least one pilot.","请至少连接一名飞行员。"],
+  "Лимит ESI · показаны доступные данные. Автоповтор после": ["ESI limit · cached data. Retry after","ESI 限流 · 显示缓存数据。下次重试"],
+  "· До следующего запроса": ["· Next request in","· 距下次请求"],
+  "Запрашиваю кошельки пилотов…": ["Fetching pilot wallets…","正在获取钱包…"],
+  "ед.": ["units","单位"],
+  "Типов руды:": ["Ore types:","矿石种类："],
+  "За период записей нет.": ["No entries for this period.","此期间暂无记录。"],
+  "Подключи пилота.": ["Connect a pilot.","请连接飞行员。"],
+  "Запрашиваю журнал добычи…": ["Fetching mining ledger…","正在获取采矿记录…"],
+  "Оверлей появится в активном окне EVE отмеченного пилота.": ["Overlay enabled for the active EVE window of the selected pilot.","浮窗将在所选飞行员的活动 EVE 窗口显示。"],
+  "Команда отключения отправлена.": ["Disable request sent.","已发送关闭请求。"],
+  "Не удалось включить оверлей ·": ["Could not enable overlay ·","无法启用浮窗 ·"],
+  "Разделы CrabOS": ["CrabOS sections","CrabOS 栏目"],
+  "Цель на PLEX": ["PLEX goal","PLEX 目标"],
+  "Пилоты для расчёта дохода за тик": ["Pilots for tick income","每轮收入飞行员"]
+};
+const lang=localStorage.getItem('crabos-lang') || 'ru';
+const locale=({ru:'ru-RU',en:'en-GB',zh:'zh-CN'})[lang] || 'ru-RU';
+function t(value) {
+  const key=value.trim();
+  const translated=translations[key]?.[lang==='en'?0:lang==='zh'?1:-1];
+  return translated ? value.replace(key,translated) : value;
+}
+document.documentElement.lang=locale;
+const language=document.getElementById('language');
+language.value=lang;
+language.onchange=()=>{
+  localStorage.setItem('crabos-lang',language.value);
+  location.reload();
+};
+const walker=document.createTreeWalker(document.querySelector('main'),NodeFilter.SHOW_TEXT);
+while(walker.nextNode()) {
+  const node=walker.currentNode;
+  if(node.parentElement.tagName!=='SCRIPT') node.nodeValue=t(node.nodeValue);
+}
+for(const node of document.querySelectorAll('[aria-label]')) node.setAttribute('aria-label',t(node.getAttribute('aria-label')));
+
+let resizeTimer, lastWindowSize = '';
+function saveWindowSize() {
+  const width = Math.round(window.outerWidth), height = Math.round(window.outerHeight);
+  const x = Math.round(window.screenX), y = Math.round(window.screenY);
+  const size = [width,height,x,y].join(',');
+  if (width < 200 || height < 150 || size === lastWindowSize) return;
+  lastWindowSize = size;
+  fetch('/window',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({width,height,x,y}),keepalive:true}).then(response => {
+      if (!response.ok && lastWindowSize === size) lastWindowSize = '';
+    }).catch(() => { if (lastWindowSize === size) lastWindowSize = ''; });
+}
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(saveWindowSize, 200);
+});
+window.addEventListener('pagehide',saveWindowSize);
+setInterval(saveWindowSize, 2000);
+const el = id => document.getElementById(id);
+const tabs = Array.from(document.querySelectorAll('.tabs [role="tab"]'));
+function selectTab(selected) {
+  for (const tab of tabs) {
+    const active = tab === selected;
+    tab.setAttribute('aria-selected',active);
+    tab.tabIndex = active ? 0 : -1;
+    el(tab.getAttribute('aria-controls')).hidden = !active;
+  }
+  localStorage.setItem('smartpack-tab',selected.id);
+  if (selected.id === 'plexTab') queueMicrotask(drawPlex);
+  if (selected.id === 'salesTab') queueMicrotask(()=>loadSales());
+  if (selected.id === 'historyTab') queueMicrotask(()=>el('historyForm').requestSubmit());
+}
+for (const tab of tabs) {
+  tab.onclick = () => selectTab(tab);
+  tab.onkeydown = event => {
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    event.preventDefault();
+    const offset = event.key === 'ArrowLeft' ? -1 : 1;
+    const next = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs.at(-1) : tabs[(tabs.indexOf(tab)+offset+tabs.length)%tabs.length];
+    selectTab(next);
+    next.focus();
+  };
+}
+selectTab(tabs.find(tab => tab.id === localStorage.getItem('smartpack-tab')) ?? tabs[0]);
+const money = new Intl.NumberFormat(locale, {maximumFractionDigits:2});
+const isk = value => money.format(value) + ' ISK';
+const labels = {
+  bounty_prizes:t('Награды за NPC'), ess_escrow_transfer:t('Выплаты ESS'),
+  market_transaction:t('Рынок'), player_donation:t('Переводы от игроков'),
+  corporation_account_withdrawal:t('Переводы из корпорации'), contract_price:t('Оплата по контрактам'),
+  contract_brokers_fee:t('Возвраты комиссий по контрактам'), contract_deposit_refund:t('Возвраты залогов'),
+  mission_reward:t('Награды за миссии'), mission_time_bonus_reward:t('Бонусы за миссии'),
+  insurance:t('Страховые выплаты'), agent_mission_reward:t('Награды за миссии'),
+  agent_mission_time_bonus_reward:t('Бонусы за миссии')
+};
+let session = JSON.parse(localStorage.getItem('smartpack-session') || 'null');
+let data, version = 0;
+let connectedPilots = [];
+const omega = JSON.parse(localStorage.getItem('omega-plan') || '{"ids":[],"units":500,"end":""}');
+if (!omega.dates) {
+  omega.dates=Object.fromEntries(omega.ids.map(id=>[id,omega.end || '']));
+}
+for (const id of Object.keys(omega.dates)) {
+  omega.dates[id]=(omega.dates[id] || '').split('T')[0];
+}
+delete omega.end;
+omega.quarter ??= true;
+omega.packPrice ??= 1200;
+localStorage.setItem('omega-plan',JSON.stringify(omega));
+omega.byPilot ??= {};
+function showOmegaMode() {
+  el('quarterOmega').checked=omega.quarter;
+  el('plexUnitLabel').textContent=omega.quarter?t('PLEX за 3 месяца'):t('PLEX по умолчанию');
+  el('plexUnits').value=omega.quarter?omega.packPrice:omega.units;
+  el('unitHint').textContent=omega.quarter
+    ? t('На каждый аккаунт заложено ')+omega.packPrice+t(' PLEX за 3 месяца. Изменить пакет можно во вкладке «Осталось на PLEX».')
+    : t('Оставь количество PLEX пустым для значения по умолчанию.');
+  for (const field of document.querySelectorAll('[list="plexOptions"]')) {
+    field.disabled=omega.quarter;
+    field.placeholder=el('plexUnits').value;
+    if (omega.quarter) field.value='';
+    else if (field.dataset.pilot) field.value=omega.byPilot[field.dataset.pilot] ?? '';
+  }
+}
+showOmegaMode();
+el('quarterOmega').onchange=()=>{
+  omega.quarter=el('quarterOmega').checked;
+  showOmegaMode();
+  saveOmega();
+};
+for (const radio of document.querySelectorAll('input[name="omegaMode"]')) {
+  radio.checked=radio.value===(omega.mode || 'all');
+  radio.onchange=()=>{
+    omega.mode=radio.value;
+    saveOmega();
+  };
+}
+omega.virtual ??= [];
+function omegaPilots() {
+  const names=new Set(connectedPilots.map(p=>p.name.toLowerCase()));
+  return connectedPilots.concat(omega.virtual.filter(p=>!names.has(p.name.toLowerCase())));
+}
+function selectedOmega() {
+  return omegaPilots().filter(p=>omega.ids.includes(p.id))
+    .map(p=>({name:p.name,units:omega.quarter ? omega.packPrice : omega.byPilot[p.id] ?? omega.units,expiry:Date.parse(omega.dates[p.id]+'T11:00:00Z') || null}))
+    .sort((a,b)=>(a.expiry ?? Infinity)-(b.expiry ?? Infinity));
+}
+function plexPlan() {
+  const selected=selectedOmega();
+  const first=selected[0]?.expiry;
+  const nearest=omega.mode==='nearest';
+  const targets=nearest ? selected.filter(p=>first && p.expiry===first) : selected;
+  const deadline=nearest ? first : selected.at(-1)?.expiry;
+  const quantity=targets.reduce((sum,pilot)=>sum+pilot.units,0);
+  const schedule=selected.map(({units,expiry})=>({units,expiry}));
+  return {requestPrice:true,quantity,expiry:deadline ?? null,schedule};
+}
+function saveOmega() {
+  if (el('plexUnits').checkValidity() && el('plexUnits').value)
+    omega[omega.quarter?'packPrice':'units']=Number(el('plexUnits').value);
+  localStorage.setItem('omega-plan',JSON.stringify(omega));
+  updateOverlay().then(drawPlex).catch(error=>el('plexInfo').textContent=error.message);
+}
+el('plexUnits').onchange=()=>{
+  if (!el('plexUnits').reportValidity()) return;
+  saveOmega();
+  showOmegaMode();
+};
+el('plexRefresh').onclick=saveOmega;
+async function drawPlex() {
+  if (el('plexPanel').hidden) return;
+  try {
+    const state=await api('/overlay');
+    const p=state.plex, plan=plexPlan();
+    el('omegaLeft').replaceChildren(...selectedOmega().map(({name,expiry,units})=>{
+      const line=document.createElement('div');
+      line.textContent=name+' · '+units+' PLEX · '+(expiry ? new Date(expiry).toLocaleDateString(locale,{timeZone:'UTC'}) :
+        t('Укажи срок Omega в настройках'));
+      if (expiry && expiry===p.deadline) line.append(t(' · определяет дневную цель'));
+      return line;
+    }));
+    const amount=v=>v==null?'—':isk(v);
+    el('plexCash').textContent=amount(state.total);
+    el('plexPrice').textContent=amount(p.price);
+    el('plexQty').textContent=t('Стоимость ')+plan.quantity+' PLEX';
+    el('plexCost').textContent=amount(p.cost);
+    el('plexDeficit').textContent=amount(p.deficit);
+    el('plexInfo').textContent=!selectedOmega().length?t('Выбери аккаунты для продления.'):
+      plan.schedule.some(row=>!row.expiry)?t('Укажи даты Omega всех выбранных пилотов.'):
+      !p.price?t('Ожидаю ордера ESI'):state.balanceCount!==state.balanceConnected?t('Получены не все балансы'):
+      p.cost==null?t('Недостаточно ордеров в Жите'): t('Ордера на ')+new Date(p.time).toLocaleString(locale);
+    const ratio=p.goal==null?0:p.goal===0?1:Math.min(1,p.earned/p.goal);
+    const color='hsl('+ratio*120+' 80% 63%)';
+    el('plexGoal').textContent=t('Цель ')+amount(p.goal)+t(' / заработано ')+amount(p.earned);
+    el('plexGoal').style.color=p.goal==null?'inherit':color;
+    el('plexBar').style.background=color;
+    el('plexBar').style.width=ratio*100+'%';
+    el('plexLeft').textContent=p.surplus>0
+      ? t('Сверх цели сегодня · +')+amount(p.surplus)
+      : t('Осталось сегодня · ')+amount(p.remaining);
+    el('plexDeadline').textContent=p.deadline
+      ? t('К DT ')+new Date(p.deadline).toLocaleDateString(locale,{timeZone:'UTC'})+t(' нужно суммарно ')+p.requiredUnits+' PLEX · '+amount(p.requiredCost)
+      : p.goal===0?t('Средств хватает на все выбранные продления.'):'';
+    if (p.dueNow>0) el('plexDeadline').textContent+=t(' Срок уже наступил. Не хватает ')+amount(p.dueNow)+'.';
+    if (p.shortBook) el('plexDeadline').textContent=t('Недостаточно ордеров для расчёта всех продлений.');
+  } catch(error) {el('plexInfo').textContent=error.message;}
+}
+setInterval(drawPlex,3000);
+const excludedTickPilots = new Set(JSON.parse(localStorage.getItem('smartpack-excluded-tick-pilots') || '[]'));
+const overlayPilots = new Set(JSON.parse(localStorage.getItem('smartpack-overlay-pilots') || '[]'));
+const overlayAnchors = JSON.parse(localStorage.getItem('smartpack-overlay-anchors') || '{}');
+const client = el('client');
+client.value = localStorage.getItem('smartpack-client') || '';
+const setup=el('clientSetup');
+setup.open=el('clientHelp').open=!client.value;
+client.oninvalid=()=>{setup.open=true;};
+function saveClient(){
+  client.value=client.value.trim();
+  if(!client.reportValidity())return false;
+  localStorage.setItem('smartpack-client',client.value);
+  setup.open=false;
+  return true;
+}
+el('saveClient').onclick=saveClient;
+el('connect').addEventListener('submit', event => {
+  event.preventDefault();
+  if(!saveClient())return;
+  const query = new URLSearchParams({client:client.value});
+  location.href = '/authorize?' + query;
+});
+const params = new URLSearchParams(location.search);
+el('loginStatus').textContent = t(params.get('error') || '') || (params.has('connected') ? t('Пилот подключён.') : '');
+history.replaceState(null, '', '/');
+
+async function api(path) {
+  const response = await fetch(path);
+  const result = await response.json();
+  const message=text=>t(text).split(' · ').map(t).join(' · ');
+  if (!response.ok) throw Error(message(result.error));
+  if(result.warning) result.warning=t(result.warning);
+  if(result.goalWarning) result.goalWarning=t(result.goalWarning);
+  if(result.errors) result.errors=result.errors.map(message);
+  for(const pilot of result.pilots??[]) if(pilot.error) pilot.error=message(pilot.error);
+  return result;
+}
+const historyDay = 86400000;
+const dayString = time => new Date(time).toISOString().slice(0,10);
+function updateHistoryDates() {
+  const today=Date.now()-11*3600000;
+  const from=el('historyFrom'), to=el('historyTo');
+  if(to.max===dayString(today)) return;
+  if(to.value===to.max) to.value=dayString(today);
+  for(const field of [from,to]) {
+    field.min=dayString(today-30*historyDay);
+    field.max=dayString(today);
+    if(field.value<field.min) field.value=field.min;
+  }
+  if(!el('historyPanel').hidden) el('historyForm').requestSubmit();
+}
+el('historyFrom').value=dayString(Date.now()-11*3600000-6*historyDay);
+updateHistoryDates();
+setInterval(updateHistoryDates,15000);
+function renderDays(report,last,complete) {
+  el('historyDays').replaceChildren(...report.days.filter(d=>d.day<=last).map(({day,goal,earned})=>{
+    const tr=document.createElement('tr');
+    const current=Date.parse(report.readAt)<day+historyDay;
+    tr.insertCell().textContent=dayString(day)+(current?t(' · идёт'):'');
+    tr.insertCell().textContent=goal==null?'—':isk(goal);
+    tr.insertCell().textContent=isk(earned)+(complete?'':' *');
+    const cell=tr.insertCell();
+    if(!complete || goal==null) cell.textContent='—';
+    else {
+      const diff=Math.round((earned-goal)*100)/100;
+      cell.textContent=diff===0?t('Выполнен'):(diff>0?'+':'−')+isk(Math.abs(diff));
+      cell.style.color=diff>=0?'#62e597':'#ff8686';
+    }
+    return tr;
+  }));
+}
+let historyEntries = [], historyPage = 0, historyVersion = 0;
+const historyPageSize = 100;
+function historyRows(report, start, end) {
+  return report.pilots.flatMap(pilot => (pilot.entries ?? []).map(entry => ({
+    ...entry,pilotId:pilot.id,pilotName:pilot.name,time:Date.parse(entry.date)
+  }))).filter(entry => entry.time >= start && entry.time < end).sort((a,b) => b.time-a.time);
+}
+function setHistoryOptions(select, entries, placeholder) {
+  const prior = select.value;
+  select.replaceChildren(new Option(placeholder,''), ...[...entries]
+    .sort((a,b) => a[1].localeCompare(b[1],locale)).map(([id,name]) => new Option(name,id)));
+  if (entries.has(prior)) select.value = prior;
+}
+function renderHistory() {
+  const pilot = el('historyPilot').value, source = el('historySource').value;
+  const rows = historyEntries.filter(row => (!pilot || row.pilotId === pilot) && (!source || row.kind === source));
+  const pages = Math.max(1,Math.ceil(rows.length/historyPageSize));
+  historyPage = Math.min(historyPage,pages-1);
+  const offset = historyPage*historyPageSize;
+  el('historyTotal').textContent = rows.length ?
+    t('Всего ')+isk(rows.reduce((total,row) => total+row.amount,0))+' · '+money.format(rows.length)+t(' начислений') :
+    t('Начислений по выбранным фильтрам нет.');
+  el('historyRows').replaceChildren(...rows.slice(offset,offset+historyPageSize).map(row => {
+    const tr = document.createElement('tr');
+    for (const value of [new Date(row.time).toISOString().slice(0,19).replace('T',' '),
+      row.pilotName,labels[row.kind] ?? row.kind,isk(row.amount)]) {
+      const td = document.createElement('td');
+      td.textContent = value;
+      tr.append(td);
+    }
+    return tr;
+  }));
+  el('historyPage').textContent = (historyPage+1)+' / '+pages;
+  el('historyPrev').disabled = historyPage === 0;
+  el('historyNext').disabled = historyPage === pages-1;
+}
+el('historyPrev').onclick = () => {historyPage--;renderHistory();};
+el('historyNext').onclick = () => {historyPage++;renderHistory();};
+el('historyPilot').onchange = el('historySource').onchange = () => {historyPage = 0;renderHistory();};
+el('historyForm').onsubmit = async event => {
+  event.preventDefault();
+  const version = ++historyVersion;
+  const start = Date.parse(el('historyFrom').value+'T11:00:00Z'), last = Date.parse(el('historyTo').value+'T11:00:00Z');
+  el('historyResults').hidden = true;
+  if (!Number.isFinite(start) || !Number.isFinite(last) || start > last) {
+    el('historyStatus').textContent = t('Укажи корректный период.');
+    return;
+  }
+  el('historyStatus').textContent = t('Загружаю начисления из ESI…');
+  try {
+    const report = await api('/wallet?' + new URLSearchParams({since:start}));
+    if (version !== historyVersion) return;
+    historyEntries = historyRows(report,start,last+historyDay);
+    historyPage = 0;
+    setHistoryOptions(el('historyPilot'),new Map(historyEntries.map(row => [row.pilotId,row.pilotName])),t('Все пилоты'));
+    setHistoryOptions(el('historySource'),new Map(historyEntries.map(row => [row.kind,labels[row.kind] ?? row.kind])),t('Все источники'));
+    const warnings = report.pilots.filter(pilot => pilot.error || !pilot.complete)
+      .map(pilot => pilot.name+' · '+(pilot.error ?? t('ESI: неполная выборка')));
+    if(report.retryWalletAt>Date.now()) warnings.push(t('Данные ESI могут запаздывать'));
+    renderDays(report,last,!warnings.length);
+    el('historyStatus').textContent = [el('historyFrom').value+' — '+el('historyTo').value+t(' · ДТ')+(warnings.length?t(' · * неполные данные'):''),
+      ...(report.goalWarning?[report.goalWarning]:[]),
+      ...(report.pilots.length ? warnings : [t('Подключи пилота во вкладке «Настройки».')])].join(' · ');
+    el('historyResults').hidden = !report.pilots.length;
+    renderHistory();
+  } catch (error) {
+    if (version === historyVersion) el('historyStatus').textContent = error.message;
+  }
+};
+function omegaDateField(pilot) {
+  const label=document.createElement('label');
+  label.className='omega-date';
+  const date=document.createElement('input');
+  date.type='date';
+  date.value=omega.dates[pilot.id] || '';
+  date.setAttribute('aria-label',t('Окончание Omega — ')+pilot.name);
+  date.onchange=()=>{
+    if (!date.validity.valid) return;
+    omega.dates[pilot.id]=date.value;
+    saveOmega();
+  };
+  const units=el('virtualUnits').cloneNode();
+  units.removeAttribute('id');
+  units.dataset.pilot=pilot.id;
+  units.placeholder=el('plexUnits').value;
+  units.value=omega.quarter?'':omega.byPilot[pilot.id] ?? '';
+  units.setAttribute('aria-label',t('Количество PLEX — ')+pilot.name);
+  units.onchange=()=>{
+    if (!units.reportValidity()) return;
+    if (units.value==='') delete omega.byPilot[pilot.id];
+    else omega.byPilot[pilot.id]=Number(units.value);
+    saveOmega();
+  };
+  date.id='omega-date-'+pilot.id;
+  label.htmlFor=date.id;
+  label.append(t('Omega до'),date);
+  const unitLabel=document.createElement('label');
+  unitLabel.append('PLEX',units);
+  const group=document.createElement('div');
+  group.className='row omega-date';
+  group.append(label,unitLabel);
+  return group;
+}
+el('virtualName').oninput=()=>el('virtualName').setCustomValidity('');
+el('virtualForm').onsubmit=event=>{
+  event.preventDefault();
+  const field=el('virtualName');
+  const name=field.value.trim();
+  if (!name || omegaPilots().some(p=>p.name.toLowerCase()===name.toLowerCase())) {
+    field.setCustomValidity(name?t('Этот пилот уже добавлен'):t('Укажи имя пилота'));
+    field.reportValidity();
+    return;
+  }
+  const id='virtual-'+crypto.randomUUID();
+  omega.virtual.push({id,name});
+  omega.dates[id]=el('virtualDate').value;
+  if (el('virtualUnits').value) omega.byPilot[id]=Number(el('virtualUnits').value);
+  omega.ids.push(id);
+  event.target.reset();
+  renderOmegaPilots();
+  saveOmega();
+};
+function renderOmegaPilots() {
+  el('virtualList').replaceChildren(...omega.virtual.map(pilot=>{
+    const row=document.createElement('li');
+    row.className='row';
+    const remove=document.createElement('button');
+    remove.textContent=t('Удалить');
+    remove.onclick=()=>{
+      omega.virtual=omega.virtual.filter(p=>p.id!==pilot.id);
+      omega.ids=omega.ids.filter(id=>id!==pilot.id);
+      delete omega.dates[pilot.id];
+      delete omega.byPilot[pilot.id];
+      renderOmegaPilots();
+      saveOmega();
+    };
+    const connected=connectedPilots.some(p=>p.name.toLowerCase()===pilot.name.toLowerCase());
+    row.append(pilot.name,omegaDateField(pilot),remove);
+    if (connected) row.append(t('Подключён через ESI · виртуальная запись пропущена'));
+    return row;
+  }));
+  el('plexPilots').replaceChildren(...omegaPilots().map(pilot=>{
+    const label=document.createElement('label');
+    const box=document.createElement('input');
+    box.type='checkbox';
+    box.checked=omega.ids.includes(pilot.id);
+    box.onchange=()=>{
+      omega.ids=omega.ids.filter(id=>id!==pilot.id);
+      if(box.checked) omega.ids.push(pilot.id);
+      saveOmega();
+    };
+    label.append(box,pilot.name+(pilot.id.startsWith('virtual-')?t(' (вирт.)'):''));
+    return label;
+  }));
+}
+async function loadPilots() {
+  const [pilots,vault] = await Promise.all([api('/pilots'),api('/vault-status')]);
+  connectedPilots = pilots;
+  renderOmegaPilots();
+  el('tickPilots').replaceChildren(...pilots.map(pilot => {
+    const label = document.createElement('label');
+    const toggle = document.createElement('input');
+    toggle.type = 'checkbox';
+    toggle.checked = !excludedTickPilots.has(pilot.id);
+    toggle.onchange = () => {
+      if (toggle.checked) excludedTickPilots.delete(pilot.id);
+      else excludedTickPilots.add(pilot.id);
+      localStorage.setItem('smartpack-excluded-tick-pilots',JSON.stringify([...excludedTickPilots]));
+      renderBountyTicks();
+      renderPayoutTable();
+    };
+    label.append(toggle,pilot.name);
+    return label;
+  }));
+  renderBountyTicks();
+  if (vault.warning) el('loginStatus').textContent = vault.warning;
+  el('pilots').replaceChildren(...pilots.map(pilot => {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.textContent = t('Отключить');
+    button.addEventListener('click', async () => {
+      if(!window.confirm(t('Отключить пилота')+' '+pilot.name+'?\n\n'+t('CrabOS удалит сохранённый вход этого пилота и перестанет учитывать его кошелёк. Для подключения потребуется повторный вход через EVE SSO.'))) return;
+      button.disabled = true;
+      try {
+        await api('/disconnect?' + new URLSearchParams({id:pilot.id}));
+        const wasSelected = overlayPilots.delete(pilot.id);
+        if (wasSelected) await applyOverlaySelection();
+        await loadPilots();
+        ++salesVersion;
+        el('salesResults').hidden=true;
+        await refresh();
+      } catch(error) {
+        el('loginStatus').textContent = error.message;
+        button.disabled = false;
+      }
+    });
+    const title = document.createElement('span');
+    title.textContent = pilot.name;
+
+    const label = document.createElement('label');
+    const toggle = document.createElement('input');
+    toggle.type = 'checkbox';
+    toggle.checked = overlayPilots.has(pilot.id);
+    toggle.setAttribute('aria-label',t('Показать оверлей: ')+pilot.name);
+    toggle.onchange = () => {
+      if (toggle.checked) overlayPilots.add(pilot.id);
+      else overlayPilots.delete(pilot.id);
+      applyOverlaySelection();
+    };
+    label.append(toggle,t('Показать оверлей'));
+    const sync = document.createElement('button');
+    sync.textContent = t('Сверить тик');
+    sync.onclick = async () => {
+      const current = new Date(overlayAnchors[pilot.id] ?? Date.now()).toISOString();
+      const input = prompt(t('Дата и время последней «Награды за голову» в кошельке EVE (UTC). Формат: ГГГГ.ММ.ДД ЧЧ:ММ или ГГГГ.ММ.ДД ЧЧ:ММ:СС.'), current.slice(0,16).replaceAll('-','.').replace('T',' '));
+      if (input === null) return;
+      const parts = input.trim().match(/^(\d{4})\.(\d{2})\.(\d{2})\s+(\d{2}):(\d{2})(?::(\d{2}))?$/);
+      const iso = parts && parts[1]+'-'+parts[2]+'-'+parts[3]+'T'+parts[4]+':'+parts[5]+':'+(parts[6] ?? '00')+'.000Z';
+      const paidAt = iso ? Date.parse(iso) : NaN;
+      if (!Number.isFinite(paidAt) || paidAt > Date.now() || new Date(paidAt).toISOString() !== iso) {
+        el('overlayStatus').textContent = t('Проверь дату и время выплаты по часам EVE (UTC).');
+        return;
+      }
+      overlayAnchors[pilot.id] = paidAt;
+      localStorage.setItem('smartpack-overlay-anchors',JSON.stringify(overlayAnchors));
+      try {
+        await updateOverlay();
+        el('overlayStatus').textContent = pilot.name + t(' · время выплаты сохранено. Более свежая выплата из ESI обновит отсчёт.');
+      } catch (error) {
+        el('overlayStatus').textContent = t('Не удалось обновить оверлей · ')+error.message;
+      }
+    };
+    row.append(title,label,sync,button,omegaDateField(pilot));
+    return row;
+  }));
+}
+function seconds() {
+  return session ? Math.max(0, Math.floor(((session.end ?? Date.now()) - session.start)/1000)) : 0;
+}
+function tick() {
+  const time = seconds();
+  el('eveClock').textContent = new Date().toISOString().slice(11,19);
+  el('clock').value = [Math.floor(time/3600), Math.floor(time/60)%60, time%60].map(n => String(n).padStart(2,'0')).join(':');
+  el('start').disabled = !!session && !session.end;
+  el('stop').disabled = !session || !!session.end;
+  el('site').disabled = !!session && !session.end;
+  el('refresh').disabled = !session;
+  el('period').textContent = session ? t(session.site) + ' · ' + new Date(session.start).toLocaleString(locale) : t('Начни сессию перед первым разгоном.');
+}
+function renderBountyTicks() {
+  const rows = session ? payoutRows(data?.pilots ?? [],session.start,session.end ?? Date.now(),'tick') : [];
+  const table = el('tickTable');
+  table.hidden = !rows.length;
+  el('tickStatus').textContent = rows.length ? '' :
+    (!connectedPilots.length ? t('Подключи пилотов в настройках.') :
+      connectedPilots.every(pilot => excludedTickPilots.has(pilot.id)) ? t('Выбери пилотов для расчёта.') :
+      session ? t('За сессию пока нет выплат баунти от выбранных пилотов.') : t('Начни сессию, чтобы увидеть выплаты.'));
+  table.tBodies[0].replaceChildren(...rows.map(row => payoutTableRow([payoutTime(row.time),isk(row.bounty)],'td')));
+  const total = rows.reduce((sum,row) => sum + row.bounty,0);
+  table.tFoot.replaceChildren(payoutTableRow([t('Итого за сессию'),isk(total)],'td'));
+}
+async function updateOverlay(show) {
+  const response = await fetch('/overlay',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({lang,ids:[...overlayPilots],anchors:overlayAnchors,start:session?.start,end:session?.end,show,plan:plexPlan()})});
+  if (!response.ok) throw Error('HTTP '+response.status);
+}
+function payoutRows(pilots, start, end, mode) {
+  const hourMs = 3600000;
+  const rows = new Map();
+  for (const pilot of pilots) {
+    if (pilot.error || (mode === 'tick' && excludedTickPilots.has(pilot.id))) continue;
+    const entries = pilot.entries.map(entry => ({...entry,time:Date.parse(entry.date)}))
+      .filter(entry => entry.time >= start && entry.time <= end);
+    if (mode === 'hour') {
+      for (const entry of entries) {
+        if (entry.kind !== 'bounty_prizes' && entry.kind !== 'ess_escrow_transfer') continue;
+        const time = Math.floor(entry.time/hourMs)*hourMs;
+        const row = rows.get(time) ?? {time,bounty:0,ess:0};
+        if (entry.kind === 'bounty_prizes') row.bounty += entry.amount;
+        else row.ess += entry.amount;
+        rows.set(time,row);
+      }
+    } else {
+      for (const entry of entries) {
+        if (entry.kind !== 'bounty_prizes') continue;
+        const time = Math.floor(entry.time/60000)*60000;
+        const row = rows.get(time) ?? {time,bounty:0};
+        row.bounty += entry.amount;
+        rows.set(time,row);
+      }
+    }
+  }
+  return [...rows.values()].sort((a,b) => b.time-a.time);
+}
+const payoutTime = time => new Date(time).toISOString().slice(0,16).replace('T',' ');
+function payoutTableRow(values,tag) {
+  const row = document.createElement('tr');
+  for (const value of values) {
+    const cell = document.createElement(tag);
+    cell.textContent = value;
+    if (tag === 'th') cell.scope = 'col';
+    row.append(cell);
+  }
+  return row;
+}
+function renderPayoutTable() {
+  const mode = el('payoutMode').value;
+  const rows = session ? payoutRows(data?.pilots ?? [],session.start,session.end ?? Date.now(),mode) : [];
+  const table = el('payoutTable');
+  table.hidden = !rows.length;
+  el('payoutStatus').textContent = rows.length ?
+    (mode === 'hour' ? t('Показаны часы с начислениями за выбранную сессию.') : t('Выплаты выбранных пилотов суммируются по минуте EVE. ESS не входит в эту разбивку.')) :
+    (session ? t('За сессию пока нет начислений баунти или ESS для выбранной разбивки.') : t('Начни сессию, чтобы увидеть выплаты.'));
+  const columns = mode === 'hour' ? [t('Час UTC'),t('Баунти'),'ESS',t('Всего')] : [t('Время EVE (UTC)'),t('Общий доход за тик')];
+  table.tHead.replaceChildren(payoutTableRow(columns,'th'));
+  table.tBodies[0].replaceChildren(...rows.map(row => payoutTableRow(mode === 'hour' ?
+    [payoutTime(row.time),isk(row.bounty),isk(row.ess),isk(row.bounty+row.ess)] :
+    [payoutTime(row.time),isk(row.bounty)],'td')));
+  const bounty = rows.reduce((sum,row) => sum+row.bounty,0);
+  const ess = rows.reduce((sum,row) => sum+(row.ess ?? 0),0);
+  table.tFoot.replaceChildren(payoutTableRow(mode === 'hour' ? [t('Итого'),isk(bounty),isk(ess),isk(bounty+ess)] : [t('Итого'),isk(bounty)],'td'));
+}
+el('payoutMode').value = localStorage.getItem('smartpack-payout-mode') === 'hour' ? 'hour' : 'tick';
+el('payoutMode').onchange = () => {
+  localStorage.setItem('smartpack-payout-mode',el('payoutMode').value);
+  renderPayoutTable();
+};
+function render() {
+  renderPayoutTable();
+  renderBountyTicks();
+  const groups = new Map(), errors = [];
+  let grandTotal = 0;
+  for (const pilot of data?.pilots ?? []) {
+    if (pilot.error) {errors.push(pilot.name + ' · ' + pilot.error); continue;}
+    if (!pilot.complete) errors.push(pilot.name + t(' · ESI вернул неполную выборку'));
+    for (const entry of pilot.entries) {
+      const time = Date.parse(entry.date);
+      if (time < session.start || time > (session.end ?? Date.now())) continue;
+      if (!['bounty_prizes','ess_escrow_transfer'].includes(entry.kind)) continue;
+      const group = groups.get(entry.kind) ?? {name: labels[entry.kind] ?? entry.kind, sum:0, pilots:new Map()};
+      group.sum += entry.amount;
+      group.pilots.set(pilot.name, (group.pilots.get(pilot.name) ?? 0) + entry.amount);
+      groups.set(entry.kind, group);
+      grandTotal += entry.amount;
+    }
+  }
+  const alphabetical = (a,b) => a.name.localeCompare(b.name,locale);
+  const mode = el('sort').value;
+  const rows = [...groups.values()].sort((a,b) => mode === 'name' ? alphabetical(a,b) : ((b.sum-a.sum)*(mode==='asc'?-1:1) || alphabetical(a,b)));
+  el('sources').replaceChildren(...rows.map(group => {
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = group.name + ' · ' + isk(group.sum);
+    const list = document.createElement('ul');
+    for (const [name,value] of [...group.pilots].sort((a,b) => b[1]-a[1])) {
+      const row = document.createElement('li');
+      row.textContent = name + ' · ' + isk(value);
+      list.append(row);
+    }
+    details.append(summary,list);
+    return details;
+  }));
+  el('total').textContent = data?.pilots.length ? t('Баунти + ESS · ')+isk(grandTotal) + (seconds() > 0 ? ' · ' + isk(grandTotal*3600/seconds()) + t('/ч') : '') : '';
+  el('status').textContent = errors.length ? errors.join(' | ') : data ? (data.pilots.length ? t('Запрос ESI · ') + new Date(data.readAt).toLocaleTimeString(locale) : t('Подключи хотя бы одного пилота.')) : '';
+  if (data?.retryWalletAt>Date.now()) {
+    el('status').textContent=t('Лимит ESI · показаны доступные данные. Автоповтор после ')+new Date(data.retryWalletAt).toLocaleTimeString(locale);
+  }
+}
+let nextWalletAt=0, walletBusy=false;
+function walletCountdown() {
+  const label=el('esiCountdown');
+  if (!session || session.end || walletBusy || !nextWalletAt) {
+    label.textContent='';
+    return;
+  }
+  const left=Math.ceil((nextWalletAt-Date.now())/1000);
+  if(left<=0) {
+    label.textContent='';
+    if(!document.hidden) refresh();
+    return;
+  }
+  label.textContent=t(' · До следующего запроса ')+[Math.floor(left/60),left%60].map(n=>String(n).padStart(2,'0')).join(':');
+}
+async function refresh() {
+  if (!session) return;
+  const request = ++version;
+  walletBusy=true;
+  walletCountdown();
+  el('status').textContent = t('Запрашиваю кошельки пилотов…');
+  try {
+    const now = Date.now();
+    const since = Math.max(now-30*86400000,session.start-3600000);
+    const wallet = await api('/wallet?' + new URLSearchParams({since}));
+    if (request === version) {
+      data=wallet;
+      render();
+      if(!el('salesPanel').hidden) loadSales(wallet,since);
+    }
+  } catch(error) {
+    if (request === version) el('status').textContent = error.message;
+  } finally {
+    if(request===version) {
+      walletBusy=false;
+      nextWalletAt=Math.max(Date.now()+60000,data?.retryWalletAt || 0);
+      walletCountdown();
+    }
+  }
+}
+function save() {
+  localStorage.setItem('smartpack-session', JSON.stringify(session));
+  updateOverlay().catch(() => {});
+  tick();
+}
+el('start').onclick = () => {
+  session = {start:Date.now(),site:el('site').value};
+  data = null;
+  save();
+  render();
+  refresh();
+};
+el('stop').onclick = () => {
+  session.end = Date.now();
+  save();
+  refresh();
+};
+const salesKinds=['market_transaction','contract_price','player_donation'];
+let salesEntries=[],salesVersion=0;
+function renderSales(){
+  const id=el('salesPilot').value;
+  const rows=salesEntries.filter(row=>!id || String(row.pilotId)===id);
+  const totals=new Map(salesKinds.map(kind=>[kind,0]));
+  let sum=0;
+  for(const row of rows){
+    totals.set(row.kind,totals.get(row.kind)+row.amount);
+    sum+=row.amount;
+  }
+  totals.set('total',sum);
+  el('salesTotals').replaceChildren(...Array.from(totals,([kind,value])=>{
+    const item=document.createElement('div'), amount=document.createElement('strong');
+    amount.textContent=isk(value);
+    item.append(labels[kind]??t('Итого'),amount);
+    return item;
+  }));
+  el('salesRows').replaceChildren(...rows.map(row=>payoutTableRow([
+    new Date(row.time).toISOString().slice(0,19).replace('T',' '),row.pilotName,labels[row.kind],isk(row.amount)
+  ],'td')));
+}
+async function loadSales(cached=null,cachedSince=Infinity){
+  const request=++salesVersion, range=el('salesRange').value;
+  const status=el('salesStatus');
+  el('salesResults').hidden=true;
+  const now=Date.now();
+  if(range==='session'&&!session){status.textContent=t('Начни сессию, чтобы увидеть выплаты.');return;}
+  const start=range==='session'?session.start:Date.parse(dayString(now-11*3600000)+'T11:00:00Z')-(Number(range)-1)*historyDay;
+  const end=range==='session'?(session.end??now):now;
+  status.textContent=t('Загружаю начисления из ESI…');
+  try{
+    const report=cached && cachedSince<=start ? cached : await api('/wallet?since='+start);
+    if(request!==salesVersion)return;
+    if(!report.pilots.length){status.textContent=t('Подключи пилота.');return;}
+    salesEntries=historyRows(report,start,end+1).filter(row=>salesKinds.includes(row.kind));
+    setHistoryOptions(el('salesPilot'),new Map(report.pilots.map(p=>[String(p.id),p.name])),t('Все пилоты'));
+    const warnings=report.pilots.filter(p=>p.error||!p.complete).map(p=>p.name+' · '+(p.error||t('ESI: неполная выборка')));
+    if(report.retryWalletAt>Date.now())warnings.push(t('Данные ESI могут запаздывать'));
+    status.textContent=[t('Запрос ESI · ')+new Date(report.readAt).toLocaleTimeString(locale),...warnings].join(' · ');
+    renderSales();
+    el('salesResults').hidden=false;
+  }catch(error){if(request===salesVersion)status.textContent=error.message;}
+}
+el('salesRefresh').onclick=el('salesRange').onchange=()=>loadSales();
+el('salesPilot').onchange=renderSales;
+el('sort').onchange = render;
+async function applyOverlaySelection() {
+  localStorage.setItem('smartpack-overlay-pilots',JSON.stringify([...overlayPilots]));
+  const show = overlayPilots.size > 0;
+  try {
+    await updateOverlay(show);
+    el('overlayStatus').textContent = show ? t('Оверлей появится в активном окне EVE отмеченного пилота.') : t('Команда отключения отправлена.');
+  } catch (error) {
+    el('overlayStatus').textContent = t('Не удалось включить оверлей · ')+error.message;
+  }
+}
+el('refresh').onclick = () => {refresh();updateOverlay().catch(() => {});};
+if (session) el('site').value = session.site;
+tick();
+setInterval(tick,1000);
+setInterval(walletCountdown,1000);
+document.addEventListener('visibilitychange',() => {if (!document.hidden) walletCountdown();});
+renderPayoutTable();
+loadPilots().then(() => overlayPilots.size ? applyOverlaySelection() : updateOverlay()).catch(error => {el('loginStatus').textContent=error.message;});
+refresh();
+</script>
+</html>
