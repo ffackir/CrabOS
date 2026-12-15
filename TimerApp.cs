@@ -97,7 +97,9 @@ internal sealed class TimerApp : ApplicationContext
             throw new InvalidOperationException("Для окна CrabOS нужен Microsoft Edge.");
         profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "SmartpackTimer", "EdgeProfile");
-        var node = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"nodejs\node.exe");
+        var node = Path.Combine(folder, @"runtime\node.exe");
+        if (!File.Exists(node))
+            node = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"nodejs\node.exe");
         if (!File.Exists(node)) node = "node.exe";
         server = Process.Start(new ProcessStartInfo(node, "server.mjs")
         {
