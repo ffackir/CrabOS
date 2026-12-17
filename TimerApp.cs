@@ -101,6 +101,7 @@ internal sealed class TimerApp : ApplicationContext
         if (!File.Exists(node))
             node = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"nodejs\node.exe");
         if (!File.Exists(node)) node = "node.exe";
+        Environment.SetEnvironmentVariable("CRABOS_DOCUMENTS", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
         server = Process.Start(new ProcessStartInfo(node, "server.mjs")
         {
             WorkingDirectory = folder,
@@ -341,6 +342,13 @@ internal sealed class BountyOverlay : Form
     private string activePilot;
     private System.Collections.Generic.Dictionary<string, object> fleetTick;
     private string total = "—";
+    private string plexDeficit = "—";
+    private string havenRuns="—", hubRuns="—";
+    private static string Runs(System.Collections.Generic.Dictionary<string,object> sites,string key)
+    {
+        var row=(System.Collections.Generic.Dictionary<string,object>)sites[key];
+        return (sites["auto"].Equals(true)?"≈":"") + (row["count"]??"—") + " → " + (row["need"]??"—");
+    }
     private string progress = "— / —";
     private string lang="ru", tickText="—", tickAmount="—";
     private double fraction;
@@ -367,8 +375,8 @@ internal sealed class BountyOverlay : Form
         BackColor = Color.FromArgb(9, 17, 26);
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 9);
-        ClientSize = new Size(285, 76);
-        MinimumSize = new Size(255, 72);
+        ClientSize = new Size(285, 122);
+        MinimumSize = new Size(255, 110);
         try
         {
             var fields = File.ReadAllText(PositionFile).Split(',');
@@ -556,6 +564,12 @@ internal sealed class BountyOverlay : Form
             {
                 var values = new JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string, object>>(await reader.ReadToEndAsync());
                 lang=Convert.ToString(values["lang"]);
+                object rawSites;
+                if(values.TryGetValue("sites",out rawSites)){
+                    var sites=(System.Collections.Generic.Dictionary<string,object>)rawSites;
+                    havenRuns=Runs(sites,"h");
+                    hubRuns=Runs(sites,"f");
+                }
                 ContextMenuStrip.Items[0].Text=Tr("Выключить оверлей","Hide overlay","关闭浮窗");
                 object payoutValues, totalValue, hasData;
                 fleetTick = values.TryGetValue("fleetTick",out payoutValues) ?
@@ -563,6 +577,7 @@ internal sealed class BountyOverlay : Form
                 total = values.TryGetValue("hasData", out hasData) && Convert.ToBoolean(hasData) && values.TryGetValue("total", out totalValue)
                     ? Millions(totalValue) : "—";
                 object plan;
+                plexDeficit = "—";
                 progress = "— / —";
                 fraction=0;
                 labels.ForeColor = Color.White;
@@ -570,6 +585,8 @@ internal sealed class BountyOverlay : Form
                 {
                     var plex = (System.Collections.Generic.Dictionary<string, object>)plan;
                     object surplus;
+                    object deficit;
+                    if (plex.TryGetValue("deficit",out deficit)) plexDeficit = Millions(deficit);
                     string balance = Millions(plex["remaining"]);
                     if (plex.TryGetValue("surplus",out surplus) && Convert.ToDouble(surplus)>0)
                         balance = "+" + (Convert.ToDouble(surplus)<50000 ? Convert.ToDouble(surplus).ToString("N0") + " ISK" : Millions(surplus));
@@ -594,6 +611,7 @@ internal sealed class BountyOverlay : Form
         {
             fleetTick = null;
             total = "—";
+            plexDeficit = "—";
         }
         finally { busy = false; if (!IsDisposed) DrawValues(); }
     }
@@ -610,16 +628,24 @@ internal sealed class BountyOverlay : Form
                 payout = Millions(value);
         }
         var remaining = next - (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
-        var countdown = next == 0 ? "—" : (remaining <= 0 ? Tr("жду ESI","ESI…","等待 ESI") :
-            "≈ " + TimeSpan.FromSeconds(Math.Ceiling(remaining / 1000.0)).ToString(@"hh\:mm\:ss"));
-        tickText=countdown;
+        bool pending = next > 0 && remaining <= 0;
+        if (pending)
+        {
+            object projected;
+            if (fleetTick.TryGetValue("projectedNext",out projected))
+                remaining += Convert.ToInt64(projected) - next;
+            // A deadline can pass between two local overlay polls.
+            if (remaining <= 0) remaining = 1200000L + remaining % 1200000L;
+        }
+        tickText = next == 0 ? "—" : (pending ? "ESI ≈ " : "≈ ") +
+            TimeSpan.FromSeconds(Math.Ceiling(remaining / 1000.0)).ToString(@"mm\:ss");
         tickAmount=payout;
         labels.Invalidate();
     }
 
     private void PaintStats(object sender, PaintEventArgs e)
     {
-        int w=labels.Width-24, h=(labels.Height-8)/3;
+        int w=labels.Width-24, h=(labels.Height-8)/5;
         var mint=Color.FromArgb(99,237,205);
         var muted=Color.FromArgb(172,196,215);
         using(var font=new Font("Segoe UI",Math.Min(19f,Math.Min(w/18.5f,h*.69f)),FontStyle.Regular,GraphicsUnit.Pixel))
@@ -631,10 +657,14 @@ internal sealed class BountyOverlay : Form
             };
             line(Tr("До тика ","Next ","下轮 ")+tickText,0,mint,false);
             line(Tr("Тик ","Tick ","本轮 ")+tickAmount,0,Color.White,true);
-            line(Tr("Доход / остаток","Earned / left","收入 / 剩余"),1,muted,false);
+            line(Tr("Доход / до плана","Earned / daily left","收入 / 今日剩余"),1,muted,false);
             line(progress,1,labels.ForeColor,true);
             line(Tr("Кошельки","Wallets","钱包"),2,muted,false);
             line(total,2,Color.White,true);
+            line(Tr("До PLEX, ISK","PLEX gap, ISK","PLEX 缺口 ISK"),3,muted,false);
+            line(plexDeficit,3,mint,true);
+            line(Tr("Гав. ","Hvn ","避难 ")+havenRuns,4,mint,false);
+            line(Tr("Тайн. ","Hub ","集会 ")+hubRuns,4,mint,true);
         }
         using(var brush=new SolidBrush(mint))
             e.Graphics.FillRectangle(brush,0,labels.Height-3,(int)(w*fraction),3);

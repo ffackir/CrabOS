@@ -3,10 +3,37 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Carbon\CarbonImmutable;
 
 class CrabOSController extends \Illuminate\Routing\Controller
 {
+    private function plexBook(): array
+    {
+        return Cache::remember('crabos.plex.jita.v1',300,static function () {
+            $orders=[];
+            try {
+                for ($page=1,$pages=1;$page<=$pages;$page++) {
+                    $response=Http::timeout(6)->connectTimeout(3)->withHeaders([
+                        'X-Compatibility-Date'=>'2025-12-16',
+                        'User-Agent'=>'CrabOS/1.0 (github.com/ffackir/CrabOS)',
+                    ])->get('https://esi.evetech.net/markets/19000001/orders/',[
+                        'type_id'=>44992,'order_type'=>'sell','page'=>$page,
+                    ])->throw();
+                    $pages=max(1,(int)$response->header('X-Pages'));
+                    if ($pages>5) return [];
+                    foreach ($response->json() as $o) {
+                        if ($o['location_id']===60003760 && !$o['is_buy_order'] && $o['volume_remain']>0 && $o['price']>0)
+                            $orders[]=[$o['price'],$o['volume_remain']];
+                    }
+                }
+                sort($orders);
+                return ['orders'=>$orders,'time'=>gmdate('Y-m-d H:i')];
+            } catch (\Throwable $e) { return []; }
+        });
+    }
+
     public function index(Request $request)
     {
         if (!auth()->check()) {
@@ -38,7 +65,8 @@ class CrabOSController extends \Illuminate\Routing\Controller
             ->groupBy('character_id','ref_type','stamp')->orderByDesc('stamp')->get();
         return response()->view('crabos', [
             'balances'=>$balances, 'events'=>$events, 'now'=>$now->getTimestamp()*1000,
-            'last'=>$events->max('synced'),
+            'last'=>$events->max('synced'), 'account'=>(string)$user->getKey(),
+            'book'=>$request->query('tab')==='plex' ? $this->plexBook() : [],
         ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
 }

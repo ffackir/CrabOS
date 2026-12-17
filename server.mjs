@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {siteStats} from './sites.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -355,21 +356,31 @@ let overlayRevision = 0, overlayFetching = false;
 const bountyIntervalMs = 20 * 60 * 1000;
 
 function nextBountyTick(anchor) {
-  if (!anchor) return 0;
-  const elapsed = Math.max(0, Date.now() - anchor);
-  const intervals = Math.floor(elapsed / bountyIntervalMs) + 1;
-  return anchor + intervals * bountyIntervalMs;
+  // Keep the first deadline separate from the rolling estimate.
+  return anchor ? anchor + bountyIntervalMs : 0;
 }
 
-function fleetBountyTick(payouts, manualAnchors) {
+function tickAnchor(latest, manual, correction) {
+  if (!correction) return Math.max(latest, manual);
+  const {paidAt,knownAt,exact} = correction;
+  // A minute copied from the game can be refined by a delayed journal row.
+  if (!exact && Math.floor(latest/60000) === Math.floor(paidAt/60000)) return latest;
+  // Preserve deliberate corrections to already visible rows, even across restarts.
+  return latest > Math.max(paidAt,knownAt) ? latest : paidAt;
+}
+
+function fleetBountyTick(payouts, manualAnchors, correction) {
   const entries = Object.values(payouts);
   const latest = Math.max(0, ...entries.map(payout => payout.paidAt));
-  const next = nextBountyTick(Math.max(latest, ...manualAnchors));
-  if (!latest) return {next};
+  const next = nextBountyTick(tickAnchor(latest, Math.max(0,...manualAnchors), correction));
+  const now = Date.now();
+  const projectedNext = next && now >= next
+    ? next + (Math.floor((now-next)/bountyIntervalMs)+1)*bountyIntervalMs : next;
+  if (!latest) return {next,projectedNext};
   const minute = Math.floor(latest / 60000);
   const last = entries.filter(payout => Math.floor(payout.paidAt / 60000) === minute)
     .reduce((sum,payout) => sum + payout.last,0);
-  return {last,next};
+  return {last,next,projectedNext,paidAt:latest};
 }
 
 function configureOverlay(payload) {
@@ -382,8 +393,14 @@ function configureOverlay(payload) {
     const time = payload.anchors?.[id];
     return validTime(time) ? [[id,time]] : [];
   }));
-  overlayConfig = {ids,start,end,anchors,plan:payload.plan ?? {},lang:['en','zh'].includes(payload.lang)?payload.lang:'ru'};
+  const {id,savedAt} = payload.correction ?? {};
+  const correction = anchors[id] && validTime(savedAt) && savedAt >= anchors[id]
+    ? {id,savedAt,paidAt:anchors[id],
+       knownAt:validTime(payload.correction.knownAt) ? payload.correction.knownAt : 0,
+       exact:payload.correction.exact ?? (anchors[id] % 60000 !== 0)} : null;
+  overlayConfig = {ids,start,end,anchors,correction,plan:payload.plan ?? {},lang:['en','zh'].includes(payload.lang)?payload.lang:'ru'};
   overlayRevision++;
+  overlayConfig.sites=payload.sites;
   overlayState = {...overlayState,selected:ids.map(id=>pilots.get(id)?.name).filter(Boolean),
     payouts:end || !start ? {} : overlayState.payouts};
   if (typeof payload.show === 'boolean') {overlayEnabled = payload.show; overlayCommand++;}
@@ -492,16 +509,17 @@ http.createServer(async(req,res)=>{
       const {payouts = {}, ...status} = overlayState;
       const connectedPayouts = Object.fromEntries(Object.entries(payouts).filter(([id]) => pilots.has(id)));
       const active = start && !end;
-      const fleetTick = active ? fleetBountyTick(connectedPayouts,Object.values(anchors)) : {next:0};
+      const fleetTick = active ? fleetBountyTick(connectedPayouts,Object.values(anchors),overlayConfig.correction) : {next:0};
       const pilotPayouts = Object.fromEntries(overlayConfig.ids.flatMap(id => {
         const name = pilots.get(id)?.name;
         if (!name) return [];
         const payout = connectedPayouts[id];
-        const anchor = Math.max(payout?.paidAt ?? 0, anchors[id] ?? 0);
+        const anchor = tickAnchor(payout?.paidAt ?? 0, anchors[id] ?? 0, overlayConfig.correction?.id === id ? overlayConfig.correction : null);
         return [[name,{...payout,next:active ? nextBountyTick(anchor) : 0}]];
       }));
       const plex=currentProgress();
-      json({...status,lang:overlayConfig.lang??'ru',plex,fleetTick,payouts:pilotPayouts,command:overlayCommand,enabled:overlayEnabled});
+      const sites=siteStats(overlayConfig,[...pilots.keys()].map(String),plex.remaining);
+      json({...status,sites,lang:overlayConfig.lang??'ru',plex,fleetTick,payouts:pilotPayouts,command:overlayCommand,enabled:overlayEnabled});
       return;
     }
     if(url.pathname==='/vault-status') {json({warning:vaultWarning});return;}

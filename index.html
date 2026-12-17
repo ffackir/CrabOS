@@ -117,6 +117,14 @@ details{padding:5px 0;border-color:var(--line)}
 <h2>Сессия</h2>
 <div class="row"><label>Аномалия <select id="site"><option>Guristas Haven</option><option>Guristas Forsaken Hub</option><option value="Другая">Другая</option></select></label><output id="clock">00:00:00</output><button id="start">Начать</button><button id="stop">Остановить</button></div>
 <p id="period"></p>
+<div class="table-wrap">
+<table class="payout-table" id="runs"><thead><tr><th>Аномалия</th><th>За сессию</th><th>Млн ISK за одну</th><th>Ещё до плана</th></tr></thead>
+<tbody></tbody></table></div>
+<div class="row"><label><input id="autoRuns" type="checkbox">Оценка по боевым логам</label><strong id="runsLeft"></strong></div>
+<p id="runsNote"></p>
+<details><summary>Как считаются аномалии</summary>
+<p>Смарты флота считаются Гаванью, дроны каждого пилота — отдельной Тайной передовой. Выход из боя может считаться зачисткой. Исправляй число кнопками − и +. В ручном режиме ведётся отдельный счёт.</p>
+<p>Укажи доход флота за одну зачистку после налога без ESS. Начальные значения 19 и 9 млн — оценки. Два варианта до дневного плана не складываются. Остаток обновляется после поступления выплат в ESI.</p></details>
 </section>
 <section>
 <h2>Доход от крабства</h2>
@@ -387,6 +395,7 @@ const translations = {
   "Добыча подключена": ["Mining connected","采矿已连接"],
   "Показать оверлей:": ["Show overlay:","显示浮窗："],
   "Показать оверлей": ["Show overlay","显示浮窗"],
+  "Следующий тик флота": ["Next fleet tick","下次舰队轮次"],
   "Сверить тик": ["Sync tick","同步轮次"],
   "Дата и время последней «Награды за голову» в кошельке EVE (UTC). Формат: ГГГГ.ММ.ДД ЧЧ:ММ или ГГГГ.ММ.ДД ЧЧ:ММ:СС.": ["Last bounty payment in the EVE wallet (UTC). Enter YYYY.MM.DD HH:MM or YYYY.MM.DD HH:MM:SS.","输入钱包最近一笔赏金时间 (UTC)。格式 YYYY.MM.DD HH:MM 或 YYYY.MM.DD HH:MM:SS。"],
   "Проверь дату и время выплаты по часам EVE (UTC).": ["Check the payout time in EVE (UTC).","请核对 EVE 发放时间 (UTC)。"],
@@ -423,6 +432,21 @@ const translations = {
   "Цель на PLEX": ["PLEX goal","PLEX 目标"],
   "Пилоты для расчёта дохода за тик": ["Pilots for tick income","每轮收入飞行员"]
 };
+Object.assign(translations,{
+ 'Аномалия':['Site','异常'],
+ 'За сессию':['This session','本次完成'],
+ 'Млн ISK за одну':['M ISK per site','每个百万 ISK'],
+ 'Ещё до плана':['Still needed','还需完成'],
+ 'Оценка по боевым логам':['Estimate from combat logs','根据战斗日志估算'],
+ 'Гавани':['Havens','避难所'],
+ 'Тайные передовые':['Forsaken Hubs','被遗忘的集会点'],
+ 'Как считаются аномалии':['How sites are counted','如何统计异常'],
+ 'Смарты флота считаются Гаванью, дроны каждого пилота — отдельной Тайной передовой. Выход из боя может считаться зачисткой. Исправляй число кнопками − и +. В ручном режиме ведётся отдельный счёт.':['Fleet smartbombs count as a Haven, each drone pilot as a separate Forsaken Hub. Leaving early may count. Adjust with −/+. Manual counts are separate.','舰队立体炸弹按避难所估算，各飞行员的无人机单独计数。提前离场也可能计入。用 −/+ 修正，手动模式单独计数。'],
+ 'Укажи доход флота за одну зачистку после налога без ESS. Начальные значения 19 и 9 млн — оценки. Два варианта до дневного плана не складываются. Остаток обновляется после поступления выплат в ESI.':['Set fleet payout per site after tax, excluding ESS. Defaults of 19M and 9M are estimates. The two targets are alternatives. Remaining ISK updates with ESI payouts.','输入每个异常的舰队税后收入，不含 ESS。默认 19 和 9 百万为估算值。每日目标二选一，余额随 ESI 更新。'],
+ 'Нет боевых логов за сессию. Доступен ручной подсчёт.':['No combat logs for this session. Manual counting available.','本次无战斗日志，可手动计数。'],
+ 'До плана на сегодня':['Daily gap','今日差额'],
+ 'или':['or','或']
+});
 const lang=localStorage.getItem('crabos-lang') || 'ru';
 const locale=({ru:'ru-RU',en:'en-GB',zh:'zh-CN'})[lang] || 'ru-RU';
 function t(value) {
@@ -487,7 +511,6 @@ for (const tab of tabs) {
     next.focus();
   };
 }
-selectTab(tabs.find(tab => tab.id === localStorage.getItem('smartpack-tab')) ?? tabs[0]);
 const money = new Intl.NumberFormat(locale, {maximumFractionDigits:2});
 const isk = value => money.format(value) + ' ISK';
 const labels = {
@@ -500,6 +523,61 @@ const labels = {
   agent_mission_time_bonus_reward:t('Бонусы за миссии')
 };
 let session = JSON.parse(localStorage.getItem('smartpack-session') || 'null');
+const rates=JSON.parse(localStorage.getItem('crabos-rates')||'{"h":19,"f":9}');
+const autoRuns=el('autoRuns');
+autoRuns.checked=localStorage.getItem('crabos-auto')!=='false';
+function siteConfig(){
+  const auto=autoRuns.checked;
+  const row=k=>({rate:rates[k],delta:session?.[auto?'adjust':'manual']?.[k]||0});
+  return {auto,h:row('h'),f:row('f')};
+}
+let runVersion=0;
+async function showRuns(){
+  const seq=++runVersion;
+  try{
+    const {sites,plex}=await api('/overlay');
+    if(seq!==runVersion||!sites)return;
+    for(const k of ['h','f']){
+      const {count,need}=sites[k];
+      el('count'+k).textContent=count==null?'—':(autoRuns.checked?'≈ ':'')+count;
+      el('need'+k).textContent=need??'—';
+      el('minus'+k).disabled=!session||!count;
+      el('plus'+k).disabled=!session;
+    }
+    el('runsLeft').textContent=t('До плана на сегодня')+' · '+(plex.remaining==null?'—':isk(plex.remaining));
+    el('runsNote').textContent=sites.missing&&autoRuns.checked?t('Нет боевых логов за сессию. Доступен ручной подсчёт.'):
+      sites.h.need>0?t('Гавани')+' × '+sites.h.need+' '+t('или')+' '+t('Тайные передовые')+' × '+sites.f.need:'';
+  }catch(e){el('runsNote').textContent=e.message}
+}
+let runWrites=Promise.resolve();
+function syncRuns(){
+  runWrites=runWrites.then(()=>updateOverlay()).then(showRuns).catch(e=>{el('runsNote').textContent=e.message});
+}
+autoRuns.onchange=()=>{localStorage.setItem('crabos-auto',autoRuns.checked);syncRuns()};
+for(const [k,title] of [['h','Гавани'],['f','Тайные передовые']]){
+  const row=el('runs').tBodies[0].insertRow();
+  row.insertCell().textContent=t(title);
+  const cell=row.insertCell();
+  cell.style.whiteSpace='nowrap';
+  cell.innerHTML='<button disabled id="minus'+k+'">−</button> <strong id="count'+k+'">—</strong> <button disabled id="plus'+k+'">+</button>';
+  for(const [id,n] of [['minus',-1],['plus',1]]){
+    el(id+k).onclick=()=>{
+      if(!session)return;
+      const counts=session[autoRuns.checked?'adjust':'manual']??={};
+      const old=Number(el('count'+k).textContent.replace(/[^0-9]/g,''))||0;
+      if(old+n<0)return;
+      counts[k]=(counts[k]||0)+n;
+      el('count'+k).textContent=(autoRuns.checked?'≈ ':'')+(old+n);
+      localStorage.setItem('smartpack-session',JSON.stringify(session));syncRuns();
+    };
+  }
+  const input=document.createElement('input');
+  Object.assign(input,{type:'number',min:'0.01',max:'10000',step:'0.01',value:rates[k],required:true});
+  input.style.width='7em';input.setAttribute('aria-label',t(title)+' · '+t('Млн ISK за одну'));
+  input.onchange=()=>{if(!input.reportValidity())return;rates[k]=input.valueAsNumber;localStorage.setItem('crabos-rates',JSON.stringify(rates));syncRuns()};
+  row.insertCell().append(input);row.insertCell().id='need'+k;
+}
+setInterval(()=>{if(!document.hidden)showRuns()},3000);
 let data, version = 0;
 let connectedPilots = [];
 const omega = JSON.parse(localStorage.getItem('omega-plan') || '{"ids":[],"units":500,"end":""}');
@@ -614,6 +692,7 @@ async function drawPlex() {
 setInterval(drawPlex,3000);
 const excludedTickPilots = new Set(JSON.parse(localStorage.getItem('smartpack-excluded-tick-pilots') || '[]'));
 const overlayPilots = new Set(JSON.parse(localStorage.getItem('smartpack-overlay-pilots') || '[]'));
+let correction = JSON.parse(localStorage.getItem('smartpack-tick-correction') || 'null');
 const overlayAnchors = JSON.parse(localStorage.getItem('smartpack-overlay-anchors') || '{}');
 const client = el('client');
 client.value = localStorage.getItem('smartpack-client') || '';
@@ -661,7 +740,7 @@ function updateHistoryDates() {
     field.max=dayString(today);
     if(field.value<field.min) field.value=field.min;
   }
-  if(!el('historyPanel').hidden) el('historyForm').requestSubmit();
+  if(!el('historyPanel').hidden && el('historyForm').onsubmit) el('historyForm').requestSubmit();
 }
 el('historyFrom').value=dayString(Date.now()-11*3600000-6*historyDay);
 updateHistoryDates();
@@ -896,7 +975,12 @@ async function loadPilots() {
     const sync = document.createElement('button');
     sync.textContent = t('Сверить тик');
     sync.onclick = async () => {
-      const current = new Date(overlayAnchors[pilot.id] ?? Date.now()).toISOString();
+      let knownAt = 0;
+      try {
+        const state = await fetch('/overlay',{cache:'no-store'});
+        if (state.ok) knownAt = (await state.json()).fleetTick?.paidAt || 0;
+      } catch {}
+      const current = new Date(Math.max(knownAt,overlayAnchors[pilot.id] || 0) || Date.now()).toISOString();
       const input = prompt(t('Дата и время последней «Награды за голову» в кошельке EVE (UTC). Формат: ГГГГ.ММ.ДД ЧЧ:ММ или ГГГГ.ММ.ДД ЧЧ:ММ:СС.'), current.slice(0,16).replaceAll('-','.').replace('T',' '));
       if (input === null) return;
       const parts = input.trim().match(/^(\d{4})\.(\d{2})\.(\d{2})\s+(\d{2}):(\d{2})(?::(\d{2}))?$/);
@@ -907,10 +991,16 @@ async function loadPilots() {
         return;
       }
       overlayAnchors[pilot.id] = paidAt;
+      correction = {id:String(pilot.id),savedAt:Date.now(),knownAt,exact:!!parts[6]};
+      localStorage.setItem('smartpack-tick-correction',JSON.stringify(correction));
       localStorage.setItem('smartpack-overlay-anchors',JSON.stringify(overlayAnchors));
       try {
         await updateOverlay();
-        el('overlayStatus').textContent = pilot.name + t(' · время выплаты сохранено. Более свежая выплата из ESI обновит отсчёт.');
+        const response = await fetch('/overlay',{cache:'no-store'});
+        if (!response.ok) throw Error('HTTP '+response.status);
+        const {fleetTick} = await response.json();
+        el('overlayStatus').textContent = pilot.name + ' · ' + new Date(paidAt).toISOString().slice(11,19) + ' UTC · ' +
+          (fleetTick?.next ? t('Следующий тик флота')+' ≈ '+new Date(fleetTick.projectedNext ?? fleetTick.next).toISOString().slice(11,19)+' UTC' : t('Начни сессию, чтобы увидеть выплаты.'));
       } catch (error) {
         el('overlayStatus').textContent = t('Не удалось обновить оверлей · ')+error.message;
       }
@@ -946,7 +1036,7 @@ function renderBountyTicks() {
 }
 async function updateOverlay(show) {
   const response = await fetch('/overlay',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({lang,ids:[...overlayPilots],anchors:overlayAnchors,start:session?.start,end:session?.end,show,plan:plexPlan()})});
+    body:JSON.stringify({lang,ids:[...overlayPilots],anchors:overlayAnchors,correction,sites:siteConfig(),start:session?.start,end:session?.end,show,plan:plexPlan()})});
   if (!response.ok) throw Error('HTTP '+response.status);
 }
 function payoutRows(pilots, start, end, mode) {
@@ -1093,7 +1183,7 @@ async function refresh() {
 }
 function save() {
   localStorage.setItem('smartpack-session', JSON.stringify(session));
-  updateOverlay().catch(() => {});
+  syncRuns();
   tick();
 }
 el('start').onclick = () => {
@@ -1166,6 +1256,8 @@ async function applyOverlaySelection() {
   }
 }
 el('refresh').onclick = () => {refresh();updateOverlay().catch(() => {});};
+// Restore the tab only after the history form can prevent native navigation.
+selectTab(tabs.find(tab => tab.id === localStorage.getItem('smartpack-tab')) ?? tabs[0]);
 if (session) el('site').value = session.site;
 tick();
 setInterval(tick,1000);
