@@ -609,7 +609,7 @@ internal sealed class BountyOverlay : Form
         }
         catch (WebException)
         {
-            fleetTick = null;
+            // Keep the last known deadline through temporary connection errors.
             total = "—";
             plexDeficit = "—";
         }
@@ -627,20 +627,32 @@ internal sealed class BountyOverlay : Form
             if (fleetTick.TryGetValue("last",out value))
                 payout = Millions(value);
         }
-        var remaining = next - (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
-        bool pending = next > 0 && remaining <= 0;
-        if (pending)
-        {
-            object projected;
-            if (fleetTick.TryGetValue("projectedNext",out projected))
-                remaining += Convert.ToInt64(projected) - next;
-            // A deadline can pass between two local overlay polls.
-            if (remaining <= 0) remaining = 1200000L + remaining % 1200000L;
-        }
-        tickText = next == 0 ? "—" : (pending ? "ESI ≈ " : "≈ ") +
-            TimeSpan.FromSeconds(Math.Ceiling(remaining / 1000.0)).ToString(@"mm\:ss");
+        tickText = Countdown(next, (long)(DateTime.UtcNow-new DateTime(1970,1,1)).TotalMilliseconds);
         tickAmount=payout;
         labels.Invalidate();
+    }
+
+    internal static string Countdown(long next,long now)
+    {
+        if(next<=0) return "—";
+        long ms=next-now;
+        if(ms<=0) ms=1200000L+ms%1200000L;
+        return "≈ "+TimeSpan.FromSeconds(Math.Ceiling(ms/1000.0)).ToString(@"mm\:ss");
+    }
+
+    internal static float RowSize(Graphics g,int w,int h,string left,string right)
+    {
+        var flags=TextFormatFlags.NoPadding|TextFormatFlags.SingleLine;
+        float px=Math.Min(19f,h*.69f);
+        while(px>5f){
+            using(var f=new Font("Segoe UI",px,FontStyle.Regular,GraphicsUnit.Pixel)){
+                int width=TextRenderer.MeasureText(g,left,f,Size.Empty,flags).Width+
+                    TextRenderer.MeasureText(g,right,f,Size.Empty,flags).Width;
+                if(width+8<=w) return px;
+            }
+            px-=.5f;
+        }
+        return 5f;
     }
 
     private void PaintStats(object sender, PaintEventArgs e)
@@ -648,24 +660,19 @@ internal sealed class BountyOverlay : Form
         int w=labels.Width-24, h=(labels.Height-8)/5;
         var mint=Color.FromArgb(99,237,205);
         var muted=Color.FromArgb(172,196,215);
-        using(var font=new Font("Segoe UI",Math.Min(19f,Math.Min(w/18.5f,h*.69f)),FontStyle.Regular,GraphicsUnit.Pixel))
-        {
-            Action<string,int,Color,bool> line=(text,row,color,right)=>{
-                var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding|TextFormatFlags.SingleLine;
-                if(right) flags|=TextFormatFlags.Right;
-                TextRenderer.DrawText(e.Graphics,text,font,new Rectangle(9,3+row*h,w,h),color,flags);
-            };
-            line(Tr("До тика ","Next ","下轮 ")+tickText,0,mint,false);
-            line(Tr("Тик ","Tick ","本轮 ")+tickAmount,0,Color.White,true);
-            line(Tr("Доход / до плана","Earned / daily left","收入 / 今日剩余"),1,muted,false);
-            line(progress,1,labels.ForeColor,true);
-            line(Tr("Кошельки","Wallets","钱包"),2,muted,false);
-            line(total,2,Color.White,true);
-            line(Tr("До PLEX, ISK","PLEX gap, ISK","PLEX 缺口 ISK"),3,muted,false);
-            line(plexDeficit,3,mint,true);
-            line(Tr("Гав. ","Hvn ","避难 ")+havenRuns,4,mint,false);
-            line(Tr("Тайн. ","Hub ","集会 ")+hubRuns,4,mint,true);
-        }
+        Action<int,string,string,Color,Color> row=(i,left,right,lc,rc)=>{
+            var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding|TextFormatFlags.SingleLine;
+            var bounds=new Rectangle(9,3+i*h,w,h);
+            using(var font=new Font("Segoe UI",RowSize(e.Graphics,w,h,left,right),FontStyle.Regular,GraphicsUnit.Pixel)){
+                TextRenderer.DrawText(e.Graphics,left,font,bounds,lc,flags);
+                TextRenderer.DrawText(e.Graphics,right,font,bounds,rc,flags|TextFormatFlags.Right);
+            }
+        };
+        row(0,Tr("До тика ","Next ","下轮 ")+tickText,Tr("Тик ","Tick ","本轮 ")+tickAmount,mint,Color.White);
+        row(1,Tr("Доход / остаток","Earned / left","收入 / 剩余"),progress,muted,labels.ForeColor);
+        row(2,Tr("Кошельки","Wallets","钱包"),total,muted,Color.White);
+        row(3,Tr("До PLEX, ISK","PLEX gap, ISK","PLEX 缺口 ISK"),plexDeficit,muted,mint);
+        row(4,Tr("Гав. ","Hvn ","避难 ")+havenRuns,Tr("Тайн. ","Hub ","集会 ")+hubRuns,mint,mint);
         using(var brush=new SolidBrush(mint))
             e.Graphics.FillRectangle(brush,0,labels.Height-3,(int)(w*fraction),3);
     }
